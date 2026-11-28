@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
+import { RuedaBicicleta } from './components/RuedaBicicleta.jsx';
 import { ToastRegion } from './components/ToastRegion.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { InicioPage } from './pages/public/InicioPage.jsx';
@@ -90,7 +91,12 @@ const AdminRetractosPage = lazy(() =>
 
 export function CargadorPagina() {
   return (
-    <section className="contenedor seccion texto-estado" aria-live="polite" aria-busy="true">
+    <section
+      className="contenedor seccion texto-estado cargador-pagina"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <RuedaBicicleta size={72} girando />
       <p>Cargando vista...</p>
     </section>
   );

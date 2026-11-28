@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { CampoContrasena } from '../../components/CampoContrasena.jsx';
 import { Icono } from '../../components/Iconos.jsx';
+import { RuedaBicicleta } from '../../components/RuedaBicicleta.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
 
@@ -102,8 +103,15 @@ export function LoginPage({ onNotificar }) {
   return (
     <section className="contenedor seccion">
       <div className="formulario-angosto panel">
-        <p className="antetitulo">Acceso BikeStore</p>
-        <h1>Iniciar sesión</h1>
+        <div className="acceso-encabezado">
+          <span className="acceso-rueda-marco">
+            <RuedaBicicleta size={64} girando={enviando} />
+          </span>
+          <div>
+            <p className="antetitulo">Acceso BikeStore</p>
+            <h1>Iniciar sesión</h1>
+          </div>
+        </div>
         <p className="campo-ayuda" style={{ marginBottom: '1.25rem' }}>
           Si agregaste productos como visitante, los uniremos automáticamente a tu cuenta al ingresar.
         </p>

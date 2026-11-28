@@ -18,6 +18,15 @@ export async function getProductos(req, res, next) {
   }
 }
 
+export async function getProductoDestacado(_req, res, next) {
+  try {
+    const datos = await catalogoService.obtenerProductoDestacado();
+    return res.status(200).json({ ok: true, datos });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function getProductoPorId(req, res, next) {
   try {
     const datos = await catalogoService.obtenerProductoPublico(req.validatedParams.id);

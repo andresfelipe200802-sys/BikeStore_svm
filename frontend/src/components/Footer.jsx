@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { LogoMarcaBS } from './Iconos.jsx';
+import { Icono } from './Iconos.jsx';
 
 export function Footer() {
   const { estaAutenticado, esAdmin } = useAuth();
@@ -11,7 +11,9 @@ export function Footer() {
         <div className="footer-columnas">
           <div>
             <Link className="site-logo" to="/">
-              <LogoMarcaBS size={32} />
+              <span className="site-logo-emblema">
+                <Icono tipo="bicicleta" size={28} />
+              </span>
               <span className="site-logo-texto">
                 <span className="acento">BIKE</span>STORE
               </span>
@@ -88,7 +90,7 @@ export function Footer() {
         </div>
 
         <div className="footer-legal">
-          <p>© 2026 BikeStore · Todos los derechos reservados.</p>
+          <p>© 2026 @bikestore · Todos los derechos reservados.</p>
           <p>Precios expresados en pesos colombianos (COP).</p>
         </div>
       </div>

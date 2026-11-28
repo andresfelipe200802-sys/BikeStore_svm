@@ -20,7 +20,7 @@
   inset-block-end: 0;
   block-size: 0.06em;
   border-radius: var(--radio-pill);
-  background: rgb(184 255 103 / 0.35);
+  background: rgb(56 189 248 / 0.35);
 }
 
 /* Destello que recorre el trazo (solo transform: hilo compositor) */
@@ -32,7 +32,7 @@
   inline-size: 35%;
   block-size: 0.06em;
   border-radius: var(--radio-pill);
-  background: linear-gradient(90deg, transparent, var(--accent-neon) 45%, #E9FFD0 55%, transparent);
+  background: linear-gradient(90deg, transparent, var(--accent-neon) 45%, #BAE6FD 55%, transparent);
   transform: translateX(-110%);
 }
 
@@ -120,6 +120,110 @@
   @keyframes pulsoEsqueleto {
     50% {
       opacity: 0.55;
+    }
+  }
+}
+
+/* ---------- Rueda de bicicleta: ensamblaje, giro y apertura ----------
+   Estado base: rueda completa y estática (reduced-motion o sin soporte).
+   Solo transform/scale/rotate (hilo compositor); nunca oculta contenido del formulario. */
+@media (prefers-reduced-motion: no-preference) {
+  .rueda-bici-neumatico,
+  .rueda-bici-taco {
+    animation: ruedaEnsamblarNeumatico var(--duracion-rueda) var(--curva) both;
+  }
+
+  .rueda-bici-aro {
+    animation: ruedaEnsamblarAro var(--duracion-rueda) var(--curva) 0.08s both;
+  }
+
+  .rueda-bici-radios {
+    animation: ruedaEnsamblarRadios var(--duracion-rueda) var(--curva) 0.12s both;
+  }
+
+  .rueda-bici-buje,
+  .rueda-bici-eje {
+    animation: ruedaEnsamblarBuje calc(var(--duracion-rueda) * 0.6) var(--curva) both;
+  }
+
+  .rueda-bici--girando .rueda-bici-giro {
+    animation: ruedaGirar 1.15s linear infinite;
+  }
+
+  /* Halo que se "abre" desde la rueda revelando el panel (decorativo) */
+  .acceso-rueda-marco::after {
+    animation: ruedaAbrirHalo 1.1s var(--curva) 0.35s both;
+  }
+
+  @keyframes ruedaEnsamblarNeumatico {
+    from {
+      scale: 0.15;
+      rotate: -120deg;
+    }
+  }
+
+  @keyframes ruedaEnsamblarAro {
+    from {
+      scale: 0.25;
+      rotate: 90deg;
+    }
+  }
+
+  @keyframes ruedaEnsamblarRadios {
+    from {
+      scale: 0;
+      rotate: -200deg;
+    }
+  }
+
+  @keyframes ruedaEnsamblarBuje {
+    0% {
+      scale: 0;
+    }
+
+    70% {
+      scale: 1.25;
+    }
+  }
+
+  @keyframes ruedaGirar {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes ruedaAbrirHalo {
+    from {
+      scale: 0.4;
+      border-color: var(--accent-border);
+    }
+
+    to {
+      scale: 1.7;
+      border-color: transparent;
+    }
+  }
+}
+
+/* ---------- Vitrina deslizable direccional ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .vitrina-entrada-derecha {
+    animation: vitrinaEntrarDerecha 0.35s var(--curva) both;
+  }
+
+  .vitrina-entrada-izquierda {
+    animation: vitrinaEntrarIzquierda 0.35s var(--curva) both;
+  }
+
+  @keyframes vitrinaEntrarDerecha {
+    from {
+      transform: translateX(3.5rem);
+    }
+  }
+
+  @keyframes vitrinaEntrarIzquierda {
+    from {
+      transform: translateX(-3.5rem);
     }
   }
 }

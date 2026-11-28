@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 const TITULO_BASE = 'BikeStore | Bicicletas y accesorios';
 const DESCRIPCION_BASE =
@@ -23,7 +23,9 @@ function upsertMeta(selector, attrs, content) {
 export function useTituloPagina(titulo, opciones = {}) {
   const { descripcion = DESCRIPCION_BASE, noIndex = false } = opciones;
 
-  useEffect(() => {
+  // useLayoutEffect: el título/robots quedan aplicados en el mismo commit que el DOM visible
+  // (evita la carrera en la que un lector de pantalla o una prueba ve la vista nueva con el título anterior).
+  useLayoutEffect(() => {
     if (typeof document === 'undefined') return;
     const tituloCompleto = titulo ? `${titulo} | BikeStore` : TITULO_BASE;
     const descFinal = String(descripcion || DESCRIPCION_BASE).trim() || DESCRIPCION_BASE;

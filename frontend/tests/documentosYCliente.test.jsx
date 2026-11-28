@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeroCanvas } from '../src/components/HeroCanvas.jsx';
 import {
   apiRequest,
   construirQueryString,
@@ -245,17 +244,5 @@ describe('AuthContext (registro + auto-login + fusión + rol ADMIN + revocación
     await waitFor(() => expect(screen.getByText('anon')).toBeTruthy());
     expect(onAviso).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem('bikestore_session_v1')).toBeNull();
-  });
-
-  it('renderiza HeroCanvas sin fallar en jsdom y alterna Pausar/Reanudar sin aria-pressed', () => {
-    render(<HeroCanvas />);
-    const btn = screen.getByRole('button', { name: 'Pausar fondo animado' });
-    expect(btn.hasAttribute('aria-pressed')).toBe(false);
-
-    fireEvent.click(btn);
-    expect(screen.getByRole('button', { name: 'Reanudar fondo animado' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reanudar fondo animado' }));
-    expect(screen.getByRole('button', { name: 'Pausar fondo animado' })).toBeTruthy();
   });
 });

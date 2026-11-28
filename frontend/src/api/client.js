@@ -266,6 +266,7 @@ export const perfilApi = {
 export const catalogoApi = {
   categorias: (opciones) => api.get('/categorias', opciones),
   productos: (query, opciones) => api.get('/productos', { ...opciones, query }),
+  destacado: (opciones) => api.get('/productos/destacado', opciones),
   productoPorId: (id, opciones) => api.get(`/productos/${id}`, opciones),
 };
 

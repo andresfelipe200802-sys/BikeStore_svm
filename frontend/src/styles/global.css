@@ -55,10 +55,14 @@ h3,
 h4 {
   margin: 0 0 0.5em;
   font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
   text-wrap: balance;
+}
+
+h1 {
+  font-weight: 700;
 }
 
 p {
@@ -129,6 +133,12 @@ ol[class] {
   outline-color: var(--accent-neon);
 }
 
+/* El botón principal ya es naranja: anillo blanco + halo para distinguir el foco */
+.btn-primario:focus-visible {
+  outline-color: var(--text-primary);
+  box-shadow: 0 0 0 6px var(--accent-glow);
+}
+
 /* ---------- Utilidades de accesibilidad ---------- */
 .sr-only {
   position: absolute;
@@ -169,7 +179,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(20 20 20 / 0.62);
+  background: rgb(0 0 0 / 0.66);
 }
 
 /* ---------- Popover nativo o polyfill ---------- */

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { catalogoApi } from '../../api/client.js';
-import { HeroCanvas } from '../../components/HeroCanvas.jsx';
-import { Icono } from '../../components/Iconos.jsx';
+import { Icono, IlustracionBicicletaFallback } from '../../components/Iconos.jsx';
 import { ProductCard } from '../../components/ProductCard.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
 import { agregarProductoAlCarrito } from '../../utils/carritoHelper.js';
+import { formatearCOP } from '../../utils/formato.js';
 
 const BENEFICIOS_MARCA = [
   {
@@ -20,8 +20,8 @@ const BENEFICIOS_MARCA = [
     icono: 'escudo',
   },
   {
-    titulo: 'Precios claros en COP',
-    descripcion: 'Valores verificados automáticamente antes de confirmar cada orden de pago.',
+    titulo: 'Envíos rastreables y precios en COP',
+    descripcion: 'Seguimiento por orden de compra y valores verificados automáticamente antes de pagar.',
     icono: 'info',
   },
   {
@@ -40,8 +40,10 @@ export function InicioPage({ onNotificar }) {
 
   const [categorias, setCategorias] = useState([]);
   const [productos, setProductos] = useState([]);
+  const [destacado, setDestacado] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
+  const [errorFotoDestacado, setErrorFotoDestacado] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,13 +51,15 @@ export function InicioPage({ onNotificar }) {
 
     (async () => {
       try {
-        const [catResp, prodResp] = await Promise.all([
+        const [catResp, prodResp, destResp] = await Promise.all([
           catalogoApi.categorias({ signal: controller.signal }),
           catalogoApi.productos({ limit: 4 }, { signal: controller.signal }),
+          catalogoApi.destacado({ signal: controller.signal }).catch(() => ({ datos: null })),
         ]);
         if (!activo) return;
         setCategorias(catResp?.datos || []);
         setProductos(prodResp?.datos || []);
+        setDestacado(destResp?.datos || null);
         setErrorCarga('');
       } catch (err) {
         if (!activo || err?.name === 'AbortError') return;
@@ -84,42 +88,146 @@ export function InicioPage({ onNotificar }) {
   return (
     <>
       <section className="hero zona-oscura">
-        <HeroCanvas />
-        <div className="contenedor hero-contenido">
-          <p className="antetitulo">BikeStore Colombia · Ciclismo y equipamiento</p>
-          <h1>
-            Precisión mecánica para{' '}
-            <em className="titular-corriente">cada kilómetro</em>
-          </h1>
-          <p className="hero-lead">
-            Bicicletas de ruta, montaña y ciudad, cascos y accesorios con inventario disponible en
-            tiempo real, precios claros en pesos colombianos y compra transparente.
-          </p>
+        <div className="hero-fondo" aria-hidden="true">
+          <img
+            src="/hero-ciclista.jpg"
+            alt=""
+            className="hero-imagen-fondo"
+            onError={(ev) => {
+              ev.currentTarget.style.display = 'none';
+            }}
+          />
+        </div>
 
-          <div className="hero-acciones">
-            <Link className="btn btn-neon" to="/catalogo">
-              <span>Explorar catálogo</span>
-              <Icono tipo="flecha" size={18} />
-            </Link>
-            <Link className="btn btn-contorno" to={estaAutenticado ? '/pedidos' : '/ingresar'}>
-              {estaAutenticado ? 'Ver mis pedidos' : 'Ingresar a mi cuenta'}
-            </Link>
+        <div className="contenedor hero-rejilla">
+          <div className="hero-contenido">
+            <p className="hero-pildora">
+              <Icono tipo="estrella" size={14} />
+              <span>BIKESTORE · Ciclismo de alto desempeño</span>
+            </p>
+            <h1>
+              Precisión mecánica para{' '}
+              <em className="titular-corriente">cada kilómetro</em>
+            </h1>
+            <p className="hero-lead">
+              Bicicletas de ruta, montaña y ciudad, cascos y accesorios con inventario disponible en
+              tiempo real, precios claros en pesos colombianos y compra transparente.
+            </p>
+
+            <div className="hero-acciones">
+              <Link className="btn btn-primario" to="/catalogo">
+                <Icono tipo="carrito" size={18} />
+                <span>Explorar bicicletas</span>
+                <Icono tipo="flecha" size={18} />
+              </Link>
+              <Link
+                className="btn btn-contorno"
+                to={esAdmin ? '/admin' : estaAutenticado ? '/pedidos' : '/ingresar'}
+              >
+                <Icono tipo="usuario" size={17} />
+                <span>
+                  {esAdmin
+                    ? 'Ir al panel administrativo'
+                    : estaAutenticado
+                      ? 'Ver mis pedidos'
+                      : 'Ingresar a mi cuenta'}
+                </span>
+              </Link>
+            </div>
+
+            <ul className="hero-datos">
+              <li>
+                <Icono tipo="escudo" size={17} />
+                <span>Reserva atómica por 15 minutos</span>
+              </li>
+              <li>
+                <Icono tipo="candado" size={17} />
+                <span>Derecho de retracto legal · 5 días hábiles</span>
+              </li>
+              <li>
+                <Icono tipo="exito" size={17} />
+                <span>Compra segura y confiable</span>
+              </li>
+            </ul>
           </div>
 
-          <ul className="hero-datos">
-            <li>
-              <Icono tipo="escudo" size={17} />
-              <span>Reserva de inventario por 15 minutos</span>
-            </li>
-            <li>
-              <Icono tipo="exito" size={17} />
-              <span>Derecho de retracto legal · 5 días hábiles</span>
-            </li>
-          </ul>
+          <aside className="hero-presentacion" aria-label="Resumen operativo BikeStore">
+            <div className="hero-presentacion-cabecera">
+              <span className="hero-emblema">
+                <Icono tipo="bicicleta" size={40} />
+              </span>
+              <div>
+                <p className="hero-presentacion-titulo">BikeStore Colombia</p>
+                <p className="hero-presentacion-subtitulo">
+                  Ruta, montaña, movilidad urbana y protección certificada
+                </p>
+              </div>
+            </div>
+
+            <dl className="hero-metricas">
+              <div>
+                <dt>Inventario</dt>
+                <dd>Tiempo real</dd>
+              </div>
+              <div>
+                <dt>Reserva</dt>
+                <dd>15 minutos</dd>
+              </div>
+              <div>
+                <dt>Retracto legal</dt>
+                <dd>5 días hábiles</dd>
+              </div>
+            </dl>
+
+            {destacado ? (
+              <div className="hero-destacado">
+                <div className="hero-destacado-info">
+                  <span className="hero-destacado-etiqueta">
+                    <Icono tipo="estrella" size={12} />
+                    <span>Destacado · {destacado.categoria_nombre || 'Catálogo'}</span>
+                  </span>
+                  <strong className="hero-destacado-nombre">{destacado.nombre}</strong>
+                  <span className="hero-destacado-precio tabular">
+                    {formatearCOP(destacado.precio)}
+                  </span>
+                  <Link
+                    className="btn btn-contorno btn-pequeno hero-destacado-cta"
+                    to={`/producto/${destacado.id_producto}`}
+                  >
+                    <span>Ver producto</span>
+                    <Icono tipo="flecha" size={15} />
+                  </Link>
+                </div>
+
+                <div className="hero-destacado-media">
+                  {destacado.imagen_url && !errorFotoDestacado ? (
+                    <img
+                      src={destacado.imagen_url}
+                      alt={destacado.nombre}
+                      onError={() => setErrorFotoDestacado(true)}
+                    />
+                  ) : (
+                    <div className="tarjeta-sin-imagen" aria-hidden="true">
+                      <IlustracionBicicletaFallback size={68} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <Link className="hero-destacado" to="/catalogo">
+                <div className="hero-destacado-info">
+                  <span className="hero-destacado-etiqueta">Catálogo en línea</span>
+                  <strong className="hero-destacado-nombre">
+                    Ver bicicletas y equipamiento disponibles
+                  </strong>
+                </div>
+              </Link>
+            )}
+          </aside>
         </div>
       </section>
 
-      <section className="seccion zona-oscura franja-categorias" aria-labelledby="titulo-categorias">
+      <section className="seccion franja-categorias" aria-labelledby="titulo-categorias">
         <div className="contenedor">
           <div className="seccion-encabezado">
             <div>
@@ -169,12 +277,12 @@ export function InicioPage({ onNotificar }) {
         <div className="contenedor">
           <div className="seccion-encabezado">
             <div>
-              <p className="antetitulo">Selección del catálogo</p>
+              <p className="antetitulo">Lo más recomendado</p>
               <h2 id="titulo-destacados" className="titulo-seccion">
-                Productos recientes
+                Destacados de tienda
               </h2>
             </div>
-            <Link className="btn btn-oscuro" to="/catalogo">
+            <Link className="btn btn-contorno" to="/catalogo">
               Ir al catálogo completo
             </Link>
           </div>

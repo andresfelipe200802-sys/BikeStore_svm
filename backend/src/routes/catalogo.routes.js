@@ -21,6 +21,7 @@ const idParamSchema = z.object({
 
 router.get('/categorias', catalogoController.getCategorias);
 router.get('/productos', validate({ query: listProductosQuery }), catalogoController.getProductos);
+router.get('/productos/destacado', catalogoController.getProductoDestacado);
 router.get('/productos/:id', validate({ params: idParamSchema }), catalogoController.getProductoPorId);
 
 export default router;

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { CampoContrasena } from '../../components/CampoContrasena.jsx';
 import { Icono } from '../../components/Iconos.jsx';
+import { RuedaBicicleta } from '../../components/RuedaBicicleta.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
 import {
@@ -151,8 +152,15 @@ export function RegistroPage({ onNotificar }) {
   return (
     <section className="contenedor seccion">
       <div className="formulario-angosto panel">
-        <p className="antetitulo">Nueva cuenta</p>
-        <h1>Crear cuenta</h1>
+        <div className="acceso-encabezado">
+          <span className="acceso-rueda-marco">
+            <RuedaBicicleta size={64} girando={enviando} />
+          </span>
+          <div>
+            <p className="antetitulo">Nueva cuenta</p>
+            <h1>Crear cuenta</h1>
+          </div>
+        </div>
         <p className="campo-ayuda" style={{ marginBottom: '1.25rem' }}>
           Crea tu cuenta para realizar tus compras, hacer seguimiento a tus pedidos y gestionar devoluciones.
         </p>

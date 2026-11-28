@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
-import { Icono, LogoMarcaBS } from './Iconos.jsx';
+import { Icono } from './Iconos.jsx';
 
 /**
  * Barra de navegación adaptable con medición por ResizeObserver (sin breakpoint rígido),
@@ -154,7 +154,9 @@ export function Navbar({ onNotificar }) {
       <header ref={headerRef} className={`site-header${esAmplio ? ' is-wide' : ''}`}>
         <div ref={innerRef} className="header-inner">
           <Link className="site-logo" to="/">
-            <LogoMarcaBS size={32} />
+            <span className="site-logo-emblema">
+              <Icono tipo="bicicleta" size={28} />
+            </span>
             <span className="site-logo-texto">
               <span className="acento">BIKE</span>STORE
             </span>
@@ -176,11 +178,15 @@ export function Navbar({ onNotificar }) {
             <ul ref={menuRef} id="site-menu" className="site-menu">
               <li>
                 <NavLink to="/" end>
-                  Inicio
+                  <Icono tipo="inicio" size={16} />
+                  <span>Inicio</span>
                 </NavLink>
               </li>
               <li>
-                <NavLink to="/catalogo">Catálogo</NavLink>
+                <NavLink to="/catalogo">
+                  <Icono tipo="catalogo" size={16} />
+                  <span>Catálogo</span>
+                </NavLink>
               </li>
 
               {!esAdmin && (
@@ -203,17 +209,26 @@ export function Navbar({ onNotificar }) {
               {estaAutenticado && esCliente && (
                 <>
                   <li>
-                    <NavLink to="/pedidos">Mis pedidos</NavLink>
+                    <NavLink to="/pedidos">
+                      <Icono tipo="pedidos" size={16} />
+                      <span>Mis pedidos</span>
+                    </NavLink>
                   </li>
                   <li>
-                    <NavLink to="/retractos">Retractos</NavLink>
+                    <NavLink to="/retractos">
+                      <Icono tipo="escudo" size={16} />
+                      <span>Retractos</span>
+                    </NavLink>
                   </li>
                 </>
               )}
 
               {estaAutenticado && esAdmin && (
                 <li>
-                  <NavLink to="/admin">Panel Admin</NavLink>
+                  <NavLink to="/admin">
+                    <Icono tipo="catalogo" size={16} />
+                    <span>Panel Admin</span>
+                  </NavLink>
                 </li>
               )}
 
@@ -221,7 +236,8 @@ export function Navbar({ onNotificar }) {
                 <>
                   <li className="menu-separado">
                     <NavLink to="/perfil">
-                      {usuario?.nombre ? `Cuenta (${usuario.nombre})` : 'Mi perfil'}
+                      <Icono tipo="usuario" size={16} />
+                      <span>{usuario?.nombre ? `Cuenta (${usuario.nombre})` : 'Mi perfil'}</span>
                     </NavLink>
                   </li>
                   <li>
@@ -237,10 +253,16 @@ export function Navbar({ onNotificar }) {
               ) : (
                 <>
                   <li className="menu-separado">
-                    <NavLink to="/ingresar">Ingresar</NavLink>
+                    <NavLink to="/ingresar">
+                      <Icono tipo="usuario" size={16} />
+                      <span>Ingresar</span>
+                    </NavLink>
                   </li>
                   <li>
-                    <NavLink to="/registro">Crear cuenta</NavLink>
+                    <NavLink to="/registro" className="nav-cta-pildora">
+                      <Icono tipo="usuario" size={16} />
+                      <span>Crear cuenta</span>
+                    </NavLink>
                   </li>
                 </>
               )}

@@ -9,6 +9,7 @@ import { AuthProvider, PENDING_FUSION_KEY } from '../src/context/AuthContext.jsx
 import { CheckoutPage } from '../src/pages/client/CheckoutPage.jsx';
 import { DetallePedidoPage } from '../src/pages/client/DetallePedidoPage.jsx';
 import { PagoPedidoPage } from '../src/pages/client/PagoPedidoPage.jsx';
+import { SolicitarRetractoPage } from '../src/pages/client/SolicitarRetractoPage.jsx';
 import { AdminResumenPage } from '../src/pages/admin/AdminResumenPage.jsx';
 import { CarritoPage } from '../src/pages/public/CarritoPage.jsx';
 import { InicioPage } from '../src/pages/public/InicioPage.jsx';
@@ -658,5 +659,208 @@ describe('Flujos críticos UI (ProtectedRoute, fusión persistente, Idempotency-
 
     await waitFor(() => expect(screen.getByText('Casco Ruta')).toBeTruthy());
     expect(getCarritoCount).toBe(1);
+  });
+
+  it('conserva Idempotency-Key ante fallo de red en pago y rota a un nuevo UUID tras rechazo 00 hasta aprobar 1:N', async () => {
+    const pagoKeys = [];
+    let estadoPedido = 'PENDIENTE';
+    let intentoPago = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, opts) => {
+        if (url.endsWith('/pedidos/88') && (!opts?.method || opts.method === 'GET')) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              datos: {
+                id_pedido: 88,
+                estado_pedido: estadoPedido,
+                fecha_expiracion: new Date(Date.now() + 600000).toISOString(),
+                total: '1500000.00',
+                detalles: [{ id_detalle_pedido: 1, nombre: 'Casco Aero', cantidad: 1, precio_unitario: '1500000.00' }],
+                pagos: [],
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/pedidos/88/pagos') && opts?.method === 'POST') {
+          intentoPago += 1;
+          pagoKeys.push(opts.headers['Idempotency-Key']);
+          if (intentoPago === 1) {
+            throw new TypeError('Failed to fetch');
+          }
+          if (intentoPago === 2) {
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                datos: {
+                  pago: {
+                    numero_intento: 1,
+                    estado_pago: 'RECHAZADO',
+                    motivo_resultado: 'Transacción declinada (referencia 00).',
+                  },
+                },
+              }),
+              { status: 200 }
+            );
+          }
+          estadoPedido = 'PAGADO';
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              datos: {
+                pago: {
+                  numero_intento: 2,
+                  estado_pago: 'APROBADO',
+                  motivo_resultado: 'Pago aprobado.',
+                },
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ ok: true, datos: {} }), { status: 200 });
+      })
+    );
+
+    renderConRouterYAuth(
+      <Routes>
+        <Route path="/pedidos/:id/pago" element={<PagoPedidoPage />} />
+      </Routes>,
+      { initialEntries: ['/pedidos/88/pago'] }
+    );
+
+    const refInput = await screen.findByLabelText(/Referencia de transacción/i);
+    fireEvent.change(refInput, { target: { value: 'TXN100' } });
+
+    // 1) Fallo de red conserva UUID
+    fireEvent.click(screen.getByRole('button', { name: /^Pagar /i }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('No fue posible conectar con el servidor')
+    );
+
+    // 2) Reintento con misma referencia 'TXN100' usa MISMO UUID y recibe RECHAZADO (00)
+    fireEvent.click(screen.getByRole('button', { name: /^Pagar /i }));
+    await waitFor(() => expect(screen.getByText(/RECHAZADO/)).toBeTruthy());
+
+    // 3) Reintento 1:N con nueva referencia 'TXN101' rota a un NUEVO UUID y aprueba
+    fireEvent.change(screen.getByLabelText(/Referencia de transacción/i), {
+      target: { value: 'TXN101' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Pagar /i }));
+    await waitFor(() => expect(screen.getByText(/ya registra pago aprobado/i)).toBeTruthy());
+
+    expect(pagoKeys).toHaveLength(3);
+    expect(pagoKeys[0]).toMatch(UUID_RFC_RE);
+    expect(pagoKeys[0]).toBe(pagoKeys[1]);
+    expect(pagoKeys[2]).toMatch(UUID_RFC_RE);
+    expect(pagoKeys[2]).not.toBe(pagoKeys[1]);
+  });
+
+  it('bloquea datos sensibles PAN/CVV en cancelación de pedido PAGADO y en SolicitarRetractoPage', async () => {
+    const postBodies = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, opts) => {
+        if (url.endsWith('/pedidos/91') && (!opts?.method || opts.method === 'GET')) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              datos: {
+                id_pedido: 91,
+                estado_pedido: 'PAGADO',
+                estado_reembolso_cancelacion: 'NO_APLICA',
+                direccion_envio: 'Cra 7 # 45-10, Bogotá',
+                fecha_pedido: '2026-11-20T12:00:00Z',
+                total: '900000.00',
+                detalles: [{ id_detalle_pedido: 1, nombre: 'Casco Ruta', cantidad: 1, precio_unitario: '900000.00' }],
+                pagos: [],
+                retractos: [],
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/pedidos/92') && (!opts?.method || opts.method === 'GET')) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              datos: {
+                id_pedido: 92,
+                estado_pedido: 'ENTREGADO',
+                total: '900000.00',
+                detalles: [{ id_detalle_pedido: 5, nombre: 'Casco Ruta', cantidad: 2, precio_unitario: '450000.00' }],
+                retractos: [],
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (opts?.method === 'POST') {
+          postBodies.push({ url, body: JSON.parse(opts.body) });
+          return new Response(JSON.stringify({ ok: true, datos: { id_retracto: 33 } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ ok: true, datos: [] }), { status: 200 });
+      })
+    );
+
+    // 1) Cancelación de pedido PAGADO bloquea PAN en datos_reembolso
+    const vDet = renderConRouterYAuth(
+      <Routes>
+        <Route path="/pedidos/:id" element={<DetallePedidoPage />} />
+      </Routes>,
+      { initialEntries: ['/pedidos/91'] }
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar pedido' }));
+    fireEvent.change(screen.getByLabelText(/Motivo de cancelación/i), {
+      target: { value: 'Cambio de talla necesario' },
+    });
+    fireEvent.change(screen.getByLabelText(/Datos para reembolso/i), {
+      target: { value: 'Tarjeta 4532 1234 5678 9012 CVV 123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
+    await waitFor(() =>
+      expect(screen.getByText(/No ingreses números completos de tarjeta ni código CVV/i)).toBeTruthy()
+    );
+    expect(postBodies).toHaveLength(0);
+    vDet.unmount();
+
+    // 2) SolicitarRetractoPage bloquea PAN/CVV y luego envía payload limpio al corregirlo
+    renderConRouterYAuth(
+      <Routes>
+        <Route path="/pedidos/:id/retracto" element={<SolicitarRetractoPage />} />
+        <Route path="/retractos/:id" element={<p>Detalle retracto</p>} />
+      </Routes>,
+      { initialEntries: ['/pedidos/92/retracto'] }
+    );
+    const inputCant = await screen.findByLabelText(/Casco Ruta/i);
+    fireEvent.change(inputCant, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Motivo de devolución/i), {
+      target: { value: 'Producto no usado en empaque original' },
+    });
+    fireEvent.change(screen.getByLabelText(/Datos de cuenta \/ Nequi para reembolso/i), {
+      target: { value: '4532123456789012' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Radicar solicitud de retracto/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(
+        /Por seguridad, no incluyas números completos de tarjeta ni código CVV/i
+      )
+    );
+    expect(postBodies).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText(/Datos de cuenta \/ Nequi para reembolso/i), {
+      target: { value: 'Nequi 3001234567 titular Ana' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Radicar solicitud de retracto/i }));
+    await waitFor(() => expect(screen.getByText('Detalle retracto')).toBeTruthy());
+    expect(postBodies).toHaveLength(1);
+    expect(postBodies[0].body).toEqual({
+      motivo: 'Producto no usado en empaque original',
+      datos_reembolso: 'Nequi 3001234567 titular Ana',
+      items: [{ id_detalle_pedido: 5, cantidad: 1 }],
+    });
   });
 });

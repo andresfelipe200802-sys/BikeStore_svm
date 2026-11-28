@@ -7,7 +7,13 @@ import { StatusBadge } from './StatusBadge.jsx';
 /**
  * Tarjeta reutilizable de producto (grilla 4:3, fallback SVG, badge y botón "Agotado").
  */
-export function ProductCard({ producto, onAgregar, priority = false }) {
+export function ProductCard({
+  producto,
+  onAgregar,
+  priority = false,
+  comparado = false,
+  onToggleComparar,
+}) {
   const [errorImagen, setErrorImagen] = useState(false);
 
   useEffect(() => {
@@ -70,6 +76,18 @@ export function ProductCard({ producto, onAgregar, priority = false }) {
             {!estaAgotado && <Icono tipo="carrito" size={17} />}
             <span>{estaAgotado ? 'Agotado' : 'Agregar al carrito'}</span>
           </button>
+
+          {onToggleComparar && (
+            <button
+              type="button"
+              className="btn btn-contorno btn-bloque btn-pequeno"
+              aria-pressed={comparado}
+              onClick={() => onToggleComparar(producto)}
+            >
+              <Icono tipo="comparar" size={15} />
+              <span>Comparar</span>
+            </button>
+          )}
         </div>
       </div>
     </article>

@@ -109,8 +109,8 @@ function celdaEncabezado(valor) {
     value: String(valor),
     type: String,
     fontWeight: 'bold',
-    backgroundColor: '#141414',
-    textColor: '#F5F5F2',
+    backgroundColor: '#060A12',
+    textColor: '#F8FAFC',
   };
 }
 
@@ -299,8 +299,8 @@ export function exportarReportePdf({ resumen, ventas, nombreArchivo } = {}) {
     head: modelo.tablaResumen.head,
     body: modelo.tablaResumen.body,
     styles: { font: 'helvetica', fontSize: 9 },
-    headStyles: { fillColor: [20, 20, 20], textColor: [245, 245, 242] },
-    alternateRowStyles: { fillColor: [244, 245, 246] },
+    headStyles: { fillColor: [6, 10, 18], textColor: [248, 250, 252] },
+    alternateRowStyles: { fillColor: [241, 245, 249] },
   });
 
   const yTrasResumen = (doc.lastAutoTable?.finalY || 180) + 18;
@@ -309,8 +309,8 @@ export function exportarReportePdf({ resumen, ventas, nombreArchivo } = {}) {
     head: modelo.tablaTop.head,
     body: modelo.tablaTop.body,
     styles: { font: 'helvetica', fontSize: 9 },
-    headStyles: { fillColor: [31, 33, 36], textColor: [184, 255, 103] },
-    alternateRowStyles: { fillColor: [244, 245, 246] },
+    headStyles: { fillColor: [11, 17, 32], textColor: [56, 189, 248] },
+    alternateRowStyles: { fillColor: [241, 245, 249] },
   });
 
   const yTrasTop = (doc.lastAutoTable?.finalY || yTrasResumen + 60) + 18;
@@ -319,8 +319,8 @@ export function exportarReportePdf({ resumen, ventas, nombreArchivo } = {}) {
     head: modelo.tablaVentas.head,
     body: modelo.tablaVentas.body,
     styles: { font: 'helvetica', fontSize: 8 },
-    headStyles: { fillColor: [20, 20, 20], textColor: [245, 245, 242] },
-    alternateRowStyles: { fillColor: [244, 245, 246] },
+    headStyles: { fillColor: [6, 10, 18], textColor: [248, 250, 252] },
+    alternateRowStyles: { fillColor: [241, 245, 249] },
   });
 
   doc.save(archivo);

@@ -75,7 +75,8 @@ describe('exportadores (transformadores tabulares netos en español)', () => {
     expect(hojas[0].sheet).toBe('Resumen neto');
     expect(hojas[1].sheet).toBe('Detalle de ventas');
     expect(hojas[1].data[0]).toHaveLength(ENCABEZADOS_VENTAS.length);
-    expect(hojas[1].data[0][0].textColor).toBe('#F5F5F2');
+    expect(hojas[1].data[0][0].backgroundColor).toBe('#060A12');
+    expect(hojas[1].data[0][0].textColor).toBe('#F8FAFC');
     expect(hojas[1].data[1][10].value).toBe(3500000);
 
     const hojasVacias = construirHojasExcel({
