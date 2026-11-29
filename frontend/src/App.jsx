@@ -4,6 +4,7 @@ import { Footer } from './components/Footer.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { RuedaBicicleta } from './components/RuedaBicicleta.jsx';
+import { SelectorTema } from './components/SelectorTema.jsx';
 import { ToastRegion } from './components/ToastRegion.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { InicioPage } from './pages/public/InicioPage.jsx';
@@ -272,6 +273,7 @@ export default function App() {
       </main>
 
       <Footer />
+      <SelectorTema />
       <ToastRegion notifs={notifs} onDescartar={descartarNotif} />
     </AuthProvider>
   );

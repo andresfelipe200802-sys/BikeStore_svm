@@ -144,6 +144,75 @@
   color: var(--text-primary);
 }
 
+/* =============================================================
+   Modo Claro opcional (:root[data-tema="claro"])
+   -------------------------------------------------------------
+   Contraste WCAG 2.2 AA en todas las vistas:
+   · #0B0C0E / #F8FAFC → 18.8:1   · #475569 / #FFFFFF → 7.58:1
+   · #B33A00 / #FFFFFF → 5.96:1   · #0B0C0E / #FE5101 → 5.96:1
+   · .hero y .panel-oscuro conservan texto #FFFFFF sobre fondo oscuro.
+   ============================================================= */
+:root[data-tema="claro"],
+:root[data-tema="claro"] .superficie-clara,
+:root[data-tema="claro"] .panel:not(.panel-oscuro),
+:root[data-tema="claro"] .dialogo,
+:root[data-tema="claro"] .notificacion,
+:root[data-tema="claro"] .table-wrapper,
+:root[data-tema="claro"] .item-fila,
+:root[data-tema="claro"] .site-header,
+:root[data-tema="claro"] .zona-oscura:not(.hero) {
+  --bg-canvas: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --bg-brand-dark: #F8FAFC;
+  --bg-brand-panel: #FFFFFF;
+  --bg-brand-hover: #F1F5F9;
+  --bg-nav-blur: rgb(255 255 255 / 0.92);
+  --text-primary: #0B0C0E;
+  --text-secondary: #475569;
+  --text-on-dark: #0B0C0E;
+  --text-muted-dark: #475569;
+  --border-ui: #64748B;
+  --border-subtle: rgb(15 23 42 / 0.14);
+  --border-on-dark: rgb(15 23 42 / 0.14);
+  --accent-brand: var(--naranja-legible-claro);
+  --accent-brand-hover: #8F2E00;
+  --accent-neon: var(--naranja-legible-claro);
+  --accent-neon-hover: #8F2E00;
+  --accent-on-neon: #FFFFFF;
+  --accent-soft: #FFEDE3;
+  --accent-border: var(--naranja);
+  --campo-error-texto: #991B1B;
+  color-scheme: light;
+  color: var(--text-primary);
+}
+
+/* El Hero (sobre fotografía oscura) y .panel-oscuro mantienen SIEMPRE texto claro de alto contraste */
+:root[data-tema="claro"] .hero,
+:root[data-tema="claro"] .panel-oscuro {
+  --bg-brand-dark: var(--carbon-900);
+  --bg-brand-panel: var(--carbon-800);
+  --bg-brand-hover: var(--carbon-700);
+  --bg-surface: var(--carbon-800);
+  --bg-subtle: var(--carbon-700);
+  --text-primary: #FFFFFF;
+  --text-secondary: #D4D7DE;
+  --text-on-dark: #FFFFFF;
+  --text-muted-dark: #D4D7DE;
+  --border-on-dark: rgb(255 255 255 / 0.22);
+  --border-subtle: rgb(255 255 255 / 0.16);
+  --border-ui: #94A3B8;
+  --accent-brand: var(--naranja);
+  --accent-brand-hover: #FF7A3D;
+  --accent-neon: var(--naranja);
+  --accent-neon-hover: #FF7A3D;
+  --accent-on-neon: var(--carbon-900);
+  --accent-soft: rgb(254 81 1 / 0.16);
+  --accent-border: var(--naranja);
+  color-scheme: dark;
+  color: #FFFFFF;
+}
+
 /* Modo de alto contraste de Windows: palabras clave del sistema */
 @media (forced-colors: active) {
 

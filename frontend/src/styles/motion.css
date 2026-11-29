@@ -20,7 +20,7 @@
   inset-block-end: 0;
   block-size: 0.06em;
   border-radius: var(--radio-pill);
-  background: rgb(56 189 248 / 0.35);
+  background: color-mix(in srgb, var(--accent-neon) 35%, transparent);
 }
 
 /* Destello que recorre el trazo (solo transform: hilo compositor) */
@@ -32,7 +32,7 @@
   inline-size: 35%;
   block-size: 0.06em;
   border-radius: var(--radio-pill);
-  background: linear-gradient(90deg, transparent, var(--accent-neon) 45%, #BAE6FD 55%, transparent);
+  background: linear-gradient(90deg, transparent, var(--accent-neon) 45%, color-mix(in srgb, var(--accent-neon) 75%, #FFFFFF) 55%, transparent);
   transform: translateX(-110%);
 }
 
