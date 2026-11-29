@@ -1,25 +1,33 @@
 # Entorno y secretos
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# Dependencias y artefactos de compilación
+# Dependencias y artefactos de compilación / caché
 node_modules/
 coverage/
 frontend/dist/
+.vite/
+.vitest-cache/
+.eslintcache
+*.tsbuildinfo
 
 # Logs
 *.log
 npm-debug.log*
 
-# Sistema operativo
+# Sistema operativo (Windows / macOS / OneDrive)
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # My Skills: begin
 DESIGN.md
 AGENTS.md
+
 # Documentos usados en el desarrollo del proyecto que son "personales"
-Pruebas_software
+Pruebas_software/
 concepts_brief.md
 design_draft.md
+rediseño_v1/
+
