@@ -120,6 +120,19 @@ export function Icono({ tipo, size = 18 }) {
           <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
         </svg>
       );
+    case 'caja-agotado':
+      return (
+        <svg {...props} viewBox="0 0 32 32">
+          <path d="M4.5 9.5 16 4l11.5 5.5v9.2M4.5 9.5v13L16 28l3.5-1.7M4.5 9.5 16 15l11.5-5.5M16 15v13M10.2 6.8l11.5 5.5" />
+          <circle cx="24" cy="23.5" r="5.5" fill="currentColor" stroke="none" />
+          <path
+            d="m22 21.5 4 4m0-4-4 4"
+            stroke="#060A12"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
     case 'inicio':
       return (
         <svg {...props}>

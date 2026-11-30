@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatearCOP } from '../utils/formato.js';
 import { Icono, IlustracionBicicletaFallback } from './Iconos.jsx';
-import { StatusBadge } from './StatusBadge.jsx';
 
 /**
- * Tarjeta reutilizable de producto (grilla 4:3, fallback SVG, badge y botón "Agotado").
+ * Tarjeta reutilizable de producto (grilla 4:3, fallback SVG, overlay "AGOTADO" y botón deshabilitado).
  */
 export function ProductCard({
   producto,
@@ -27,7 +26,7 @@ export function ProductCard({
   const mostrarImagen = Boolean(producto.imagen_url) && !errorImagen;
 
   return (
-    <article className="tarjeta-producto">
+    <article className={`tarjeta-producto${estaAgotado ? ' is-agotado' : ''}`}>
       <div className="tarjeta-media">
         {mostrarImagen ? (
           <img
@@ -49,7 +48,16 @@ export function ProductCard({
           </div>
         )}
 
-        {estaAgotado && <StatusBadge codigo="AGOTADO" />}
+        {estaAgotado && (
+          <div className="tarjeta-agotado-overlay" role="status">
+            <div className="tarjeta-agotado-linea" aria-hidden="true">
+              <span className="tarjeta-agotado-trazo" />
+              <Icono tipo="caja-agotado" size={38} />
+              <span className="tarjeta-agotado-trazo" />
+            </div>
+            <span className="tarjeta-agotado-texto">Agotado</span>
+          </div>
+        )}
       </div>
 
       <div className="tarjeta-cuerpo">

@@ -874,6 +874,49 @@
   inset-inline-start: 0.75rem;
 }
 
+.tarjeta-producto.is-agotado .tarjeta-media img {
+  filter: grayscale(0.5) brightness(0.68);
+}
+
+.tarjeta-agotado-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.55rem;
+  padding: 1rem;
+  background: rgb(6 10 18 / 0.58);
+  color: #FFFFFF;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tarjeta-agotado-linea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  inline-size: min(82%, 14rem);
+}
+
+.tarjeta-agotado-trazo {
+  flex: 1;
+  block-size: 1px;
+  background: rgb(255 255 255 / 0.75);
+}
+
+.tarjeta-agotado-texto {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-indent: 0.3em;
+  color: #FFFFFF;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
 .tarjeta-cuerpo {
   display: flex;
   flex: 1;
