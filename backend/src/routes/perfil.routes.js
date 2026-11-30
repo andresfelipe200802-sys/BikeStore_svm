@@ -18,7 +18,13 @@ const updatePerfilSchema = z
 const passwordSchema = z
   .object({
     contrasena_actual: z.string().min(1).max(100),
-    nueva_contrasena: z.string().min(8).max(100),
+    nueva_contrasena: z
+      .string()
+      .min(8)
+      .max(100)
+      .refine((v) => Buffer.byteLength(v, 'utf8') <= 72, {
+        message: 'La nueva contraseña no puede superar 72 bytes UTF-8.',
+      }),
   })
   .strict();
 

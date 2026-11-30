@@ -5,6 +5,7 @@ import {
   construirHojasExcel,
   construirModeloPdf,
   construirResumenKpis,
+  neutralizarFormulaCelda,
 } from '../src/utils/exportadores.js';
 
 const RESUMEN_MUESTRA = {
@@ -85,6 +86,25 @@ describe('exportadores (transformadores tabulares netos en español)', () => {
     });
     expect(hojasVacias[1].data).toHaveLength(2);
     expect(hojasVacias[1].data[1][0].value).toContain('Sin ventas registradas');
+
+    // Neutralización de prefijos de inyección de fórmulas (=, +, -, @) en celdas de usuario
+    expect(neutralizarFormulaCelda('=CMD()')).toBe("'=CMD()");
+    expect(neutralizarFormulaCelda('+SUM(A1:A2)')).toBe("'+SUM(A1:A2)");
+    expect(neutralizarFormulaCelda('@atacante')).toBe("'@atacante");
+    expect(neutralizarFormulaCelda('María Gómez')).toBe('María Gómez');
+
+    const hojasConFormula = construirHojasExcel({
+      resumen: RESUMEN_MUESTRA,
+      ventas: [
+        {
+          ...VENTAS_MUESTRA[0],
+          cliente: '=HYPERLINK("https://evil.test")',
+          cliente_correo: '+evil@example.com',
+        },
+      ],
+    });
+    expect(hojasConFormula[1].data[1][2].value).toBe('\'=HYPERLINK("https://evil.test")');
+    expect(hojasConFormula[1].data[1][3].value).toBe("'+evil@example.com");
   });
 
   it('genera modelo PDF en español sazonado a caracteres Latin-1 seguros', () => {

@@ -24,3 +24,25 @@ export function requireUuidIdempotencyKey(rawValue) {
   }
   return trimmed.toLowerCase();
 }
+
+/**
+ * Valida una cabecera Idempotency-Key opcional en pagos (1..100 caracteres ASCII visibles)
+ * compatible con VARCHAR(100) en tabla pago; lanza 400 VALIDACION_INVALIDA si excede el límite
+ * o incluye caracteres de control.
+ */
+export function parseOptionalPaymentIdempotencyKey(rawValue) {
+  if (rawValue === undefined || rawValue === null) return null;
+  if (typeof rawValue !== 'string') {
+    throw new AppError(400, 'VALIDACION_INVALIDA', 'La cabecera Idempotency-Key no es válida.');
+  }
+  const trimmed = rawValue.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 100 || !/^[\x21-\x7E]+$/.test(trimmed)) {
+    throw new AppError(
+      400,
+      'VALIDACION_INVALIDA',
+      'La cabecera Idempotency-Key debe tener entre 1 y 100 caracteres ASCII visibles sin espacios.'
+    );
+  }
+  return trimmed;
+}

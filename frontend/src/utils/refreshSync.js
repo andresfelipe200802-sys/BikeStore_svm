@@ -129,14 +129,11 @@ function bytesToUuid(bytes16) {
 }
 
 function obtenerRandomBytes(length) {
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Entorno inseguro: Web Crypto API (crypto.getRandomValues) no está disponible.');
+  }
   const bytes = new Uint8Array(length);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-    return bytes;
-  }
-  for (let i = 0; i < length; i += 1) {
-    bytes[i] = Math.floor(Math.random() * 256);
-  }
+  crypto.getRandomValues(bytes);
   return bytes;
 }
 
@@ -272,12 +269,34 @@ export function crearCoordinadorRefresh() {
     if (!msg || typeof msg !== 'object') return;
     if (msg.sourceTabId === tabId) return;
 
-    if (msg.type === 'TOKEN_ACTUALIZADO' && msg.token) {
+    if (msg.type === 'TOKEN_ACTUALIZADO') {
+      if (typeof msg.token !== 'string' || !msg.token.trim() || msg.token.length > 4096) {
+        return;
+      }
+      if (
+        msg.usuario !== null &&
+        msg.usuario !== undefined &&
+        (typeof msg.usuario !== 'object' || Array.isArray(msg.usuario))
+      ) {
+        return;
+      }
+      if (
+        msg.rotacionUid !== null &&
+        msg.rotacionUid !== undefined &&
+        (typeof msg.rotacionUid !== 'string' || msg.rotacionUid.length > 128)
+      ) {
+        return;
+      }
+      const expiresInValido =
+        typeof msg.expiresIn === 'number' && Number.isFinite(msg.expiresIn) && msg.expiresIn > 0
+          ? msg.expiresIn
+          : null;
+
       ultimoTokenDifundido = {
         token: msg.token,
         usuario: msg.usuario ?? null,
         rotacionUid: msg.rotacionUid ?? null,
-        expiresIn: msg.expiresIn ?? null,
+        expiresIn: expiresInValido,
         receivedAt: Date.now(),
       };
       if (msg.rotacionUid) {
@@ -287,11 +306,13 @@ export function crearCoordinadorRefresh() {
         token: msg.token,
         usuario: msg.usuario ?? null,
         rotacion_uid: msg.rotacionUid ?? null,
-        expires_in: msg.expiresIn ?? null,
+        expires_in: expiresInValido,
       });
     } else if (msg.type === 'SESION_CERRADA') {
       ultimoTokenDifundido = null;
-      emitirASuscriptores('SESION_CERRADA', { motivo: msg.motivo || 'LOGOUT' });
+      const motivoSeguro =
+        typeof msg.motivo === 'string' && msg.motivo.trim() ? msg.motivo.slice(0, 64) : 'LOGOUT';
+      emitirASuscriptores('SESION_CERRADA', { motivo: motivoSeguro });
     }
   };
 

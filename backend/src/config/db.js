@@ -3,13 +3,24 @@ import env from './env.js';
 
 const { Pool } = pg;
 
+export function buildDbSslConfig(envConfig = env) {
+  if (!envConfig.DB_SSL) return false;
+  const sslConfig = {
+    rejectUnauthorized: envConfig.DB_SSL_REJECT_UNAUTHORIZED !== false,
+  };
+  if (envConfig.DB_SSL_CA) {
+    sslConfig.ca = envConfig.DB_SSL_CA.replace(/\\n/g, '\n');
+  }
+  return sslConfig;
+}
+
 export const pool = new Pool({
   connectionString: env.ACTIVE_DATABASE_URL,
   max: env.DB_POOL_MAX,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
   options: '-c timezone=UTC',
-  ssl: env.DB_SSL ? { rejectUnauthorized: false } : false,
+  ssl: buildDbSslConfig(env),
 });
 
 export async function query(text, params = []) {

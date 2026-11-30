@@ -102,11 +102,11 @@ export async function obtenerProductoDestacado() {
      devoluciones_producto AS (
        SELECT
          dp.id_producto,
-         SUM(dr.cantidad_aprobada)::INTEGER AS unidades_devueltas
+         SUM(dr.cantidad_buen_estado)::INTEGER AS unidades_devueltas
        FROM detalle_retracto dr
        JOIN retracto ret ON ret.id_retracto = dr.id_retracto
        JOIN detalle_pedido dp ON dp.id_detalle_pedido = dr.id_detalle_pedido
-       WHERE ret.estado_retracto IN ('APROBADO_RECEPCION', 'REEMBOLSADO')
+       WHERE ret.estado_retracto IN ('APROBADO_RECEPCION', 'COMPLETADO')
        GROUP BY dp.id_producto
      )
      SELECT

@@ -25,7 +25,7 @@ export function escapeLike(value) {
 
 export function containsSensitiveCardData(text) {
   if (!text) return false;
-  const digitsOnly = String(text).replace(/[\s-]/g, '');
+  const digitsOnly = String(text).replace(/[\s./-]/g, '');
   if (/[0-9]{13,19}/.test(digitsOnly)) return true;
   if (/\bcvv\s*[:=]?\s*[0-9]{3,4}\b/i.test(String(text))) return true;
   return false;

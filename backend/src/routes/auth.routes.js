@@ -14,6 +14,14 @@ import { TIPOS_DOCUMENTO } from '../utils/documento.js';
 
 const router = Router();
 
+const password72BytesSchema = z
+  .string()
+  .min(8)
+  .max(100)
+  .refine((v) => Buffer.byteLength(v, 'utf8') <= 72, {
+    message: 'La contraseña no puede superar 72 bytes UTF-8.',
+  });
+
 const registroSchema = z
   .object({
     tipo_documento: z.enum(TIPOS_DOCUMENTO),
@@ -23,7 +31,7 @@ const registroSchema = z
     segundo_apellido: z.string().trim().min(1).max(100).nullable().optional(),
     telefono: z.string().trim().min(7).max(20),
     correo: z.string().trim().email().max(150),
-    contrasena: z.string().min(8).max(100),
+    contrasena: password72BytesSchema,
   })
   .strict();
 
@@ -43,7 +51,7 @@ const recuperarSchema = z
 const restablecerSchema = z
   .object({
     token: z.string().trim().min(32).max(128),
-    nueva_contrasena: z.string().min(8).max(100),
+    nueva_contrasena: password72BytesSchema,
   })
   .strict();
 

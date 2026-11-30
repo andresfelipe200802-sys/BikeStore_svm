@@ -1,6 +1,7 @@
 {
   "name": "bikestore-backend",
   "version": "1.0.0",
+  "private": true,
   "description": "Backend REST API v1 de BikeStore (Node.js + Express + PostgreSQL)",
   "type": "module",
   "main": "src/server.js",

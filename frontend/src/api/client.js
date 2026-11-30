@@ -50,6 +50,21 @@ export function construirQueryString(params) {
 }
 
 /**
+ * Codifica de forma segura un segmento dinámico de ruta URL e impide traversal ('.', '..')
+ * o inyección de separadores/query/fragmentos en rutas /api/*.
+ */
+export function encodePathSegment(valor, nombre = 'id') {
+  if (valor === undefined || valor === null) {
+    throw new ApiError(400, 'VALIDACION_INVALIDA', `El parámetro de ruta '${nombre}' es obligatorio.`);
+  }
+  const limpio = String(valor).trim();
+  if (!limpio || limpio === '.' || limpio === '..' || /[\r\n\0]/.test(limpio)) {
+    throw new ApiError(400, 'VALIDACION_INVALIDA', `El parámetro de ruta '${nombre}' no es válido.`);
+  }
+  return encodeURIComponent(limpio);
+}
+
+/**
  * Limpia cuerpos JSON antes de enviarlos a rutas Zod .strict():
  * - Omite claves undefined o cadenas vacías.
  * - Convierte cadenas vacías a null solo en campos explícitamente nulables (nullableKeys).
@@ -267,7 +282,7 @@ export const catalogoApi = {
   categorias: (opciones) => api.get('/categorias', opciones),
   productos: (query, opciones) => api.get('/productos', { ...opciones, query }),
   destacado: (opciones) => api.get('/productos/destacado', opciones),
-  productoPorId: (id, opciones) => api.get(`/productos/${id}`, opciones),
+  productoPorId: (id, opciones) => api.get(`/productos/${encodePathSegment(id, 'id')}`, opciones),
 };
 
 export const carritoApi = {
@@ -277,25 +292,33 @@ export const carritoApi = {
   agregar: ({ id_producto, cantidad }) =>
     api.post('/carrito/items', { id_producto, cantidad }),
   actualizar: (idProducto, { cantidad }) =>
-    api.patch(`/carrito/items/${idProducto}`, { cantidad }),
-  eliminar: (idProducto) => api.del(`/carrito/items/${idProducto}`),
+    api.patch(`/carrito/items/${encodePathSegment(idProducto, 'idProducto')}`, { cantidad }),
+  eliminar: (idProducto) =>
+    api.del(`/carrito/items/${encodePathSegment(idProducto, 'idProducto')}`),
 };
 
 export const pedidosApi = {
   crear: ({ direccion_envio }) => api.post('/pedidos', { direccion_envio }),
   listar: (query) => api.get('/pedidos', { query }),
-  obtener: (id) => api.get(`/pedidos/${id}`),
+  obtener: (id) => api.get(`/pedidos/${encodePathSegment(id, 'id')}`),
   pagar: (id, { metodo_pago, referencia_simulada }, idempotencyKey) =>
-    api.post(`/pedidos/${id}/pagos`, { metodo_pago, referencia_simulada }, { idempotencyKey }),
-  cancelar: (id, datos) => api.post(`/pedidos/${id}/cancelar`, datos),
+    api.post(
+      `/pedidos/${encodePathSegment(id, 'id')}/pagos`,
+      { metodo_pago, referencia_simulada },
+      { idempotencyKey }
+    ),
+  cancelar: (id, datos) => api.post(`/pedidos/${encodePathSegment(id, 'id')}/cancelar`, datos),
   volverAlCarrito: (id, idempotencyKey) =>
-    api.post(`/pedidos/${id}/volver-al-carrito`, undefined, { idempotencyKey }),
+    api.post(`/pedidos/${encodePathSegment(id, 'id')}/volver-al-carrito`, undefined, {
+      idempotencyKey,
+    }),
 };
 
 export const retractosApi = {
-  solicitar: (idPedido, payload) => api.post(`/pedidos/${idPedido}/retractos`, payload),
+  solicitar: (idPedido, payload) =>
+    api.post(`/pedidos/${encodePathSegment(idPedido, 'idPedido')}/retractos`, payload),
   listar: (query) => api.get('/retractos', { query }),
-  obtener: (id) => api.get(`/retractos/${id}`),
+  obtener: (id) => api.get(`/retractos/${encodePathSegment(id, 'id')}`),
 };
 
 export const adminApi = {
@@ -303,36 +326,45 @@ export const adminApi = {
   crearCategoria: (datos) =>
     api.post('/admin/categorias', datos, { nullableKeys: ['descripcion'] }),
   actualizarCategoria: (id, datos) =>
-    api.put(`/admin/categorias/${id}`, datos, { nullableKeys: ['descripcion'] }),
+    api.put(`/admin/categorias/${encodePathSegment(id, 'id')}`, datos, {
+      nullableKeys: ['descripcion'],
+    }),
   cambiarEstadoCategoria: (id, estado) =>
-    api.patch(`/admin/categorias/${id}/estado`, { estado }),
-  eliminarCategoria: (id) => api.del(`/admin/categorias/${id}`),
+    api.patch(`/admin/categorias/${encodePathSegment(id, 'id')}/estado`, { estado }),
+  eliminarCategoria: (id) => api.del(`/admin/categorias/${encodePathSegment(id, 'id')}`),
 
   listarProductos: (query) => api.get('/admin/productos', { query }),
   crearProducto: (datos) => api.post('/admin/productos', datos),
-  actualizarProducto: (id, datos) => api.put(`/admin/productos/${id}`, datos),
+  actualizarProducto: (id, datos) =>
+    api.put(`/admin/productos/${encodePathSegment(id, 'id')}`, datos),
   cambiarEstadoProducto: (id, estado) =>
-    api.patch(`/admin/productos/${id}/estado`, { estado }),
+    api.patch(`/admin/productos/${encodePathSegment(id, 'id')}/estado`, { estado }),
   ajustarExistenciasProducto: (id, existencias) =>
-    api.patch(`/admin/productos/${id}/existencias`, { existencias }),
+    api.patch(`/admin/productos/${encodePathSegment(id, 'id')}/existencias`, { existencias }),
 
   listarUsuarios: (query) => api.get('/admin/usuarios', { query }),
   cambiarEstadoUsuario: (id, estado_usuario) =>
-    api.patch(`/admin/usuarios/${id}/estado`, { estado_usuario }),
-  cambiarRolUsuario: (id, rol) => api.patch(`/admin/usuarios/${id}/rol`, { rol }),
+    api.patch(`/admin/usuarios/${encodePathSegment(id, 'id')}/estado`, { estado_usuario }),
+  cambiarRolUsuario: (id, rol) =>
+    api.patch(`/admin/usuarios/${encodePathSegment(id, 'id')}/rol`, { rol }),
 
   listarPedidos: ({ estado, page, limit } = {}) =>
     api.get('/admin/pedidos', { query: { estado, page, limit } }),
   obtenerPedido: (id, token) =>
-    api.get(`/admin/pedidos/${id}`, token ? { token } : undefined),
-  cambiarEstadoPedido: (id, datos) => api.patch(`/admin/pedidos/${id}/estado`, datos),
-  confirmarReembolsoPedido: (id, datos) => api.patch(`/admin/pedidos/${id}/reembolso`, datos),
+    api.get(`/admin/pedidos/${encodePathSegment(id, 'id')}`, token ? { token } : undefined),
+  cambiarEstadoPedido: (id, datos) =>
+    api.patch(`/admin/pedidos/${encodePathSegment(id, 'id')}/estado`, datos),
+  confirmarReembolsoPedido: (id, datos) =>
+    api.patch(`/admin/pedidos/${encodePathSegment(id, 'id')}/reembolso`, datos),
 
   listarRetractos: (query) => api.get('/admin/retractos', { query }),
-  obtenerRetracto: (id) => api.get(`/admin/retractos/${id}`),
-  decidirRetracto: (id, datos) => api.patch(`/admin/retractos/${id}/decision`, datos),
-  registrarRecepcionRetracto: (id, datos) => api.patch(`/admin/retractos/${id}/recepcion`, datos),
-  confirmarReembolsoRetracto: (id, datos) => api.patch(`/admin/retractos/${id}/reembolso`, datos),
+  obtenerRetracto: (id) => api.get(`/admin/retractos/${encodePathSegment(id, 'id')}`),
+  decidirRetracto: (id, datos) =>
+    api.patch(`/admin/retractos/${encodePathSegment(id, 'id')}/decision`, datos),
+  registrarRecepcionRetracto: (id, datos) =>
+    api.patch(`/admin/retractos/${encodePathSegment(id, 'id')}/recepcion`, datos),
+  confirmarReembolsoRetracto: (id, datos) =>
+    api.patch(`/admin/retractos/${encodePathSegment(id, 'id')}/reembolso`, datos),
 
   obtenerResumenReportes: (query) => api.get('/admin/reportes/resumen', { query }),
   obtenerReporteVentas: (query) => api.get('/admin/reportes/ventas', { query }),

@@ -4,14 +4,39 @@ import { closePool, withTransaction } from '../config/db.js';
 import { hashPassword } from '../utils/password.js';
 import { normalizeDocumento } from '../utils/documento.js';
 
-export async function seedInitialAdmin() {
-  const email = (process.env.SEED_ADMIN_EMAIL || 'admin@bikestore.local').trim().toLowerCase();
-  const plainPassword = process.env.SEED_ADMIN_PASSWORD || 'AdminBikeStore2026!';
-  const docTipo = process.env.SEED_ADMIN_DOC_TIPO || 'CC';
-  const docNum = normalizeDocumento(process.env.SEED_ADMIN_DOC_NUM || '1000000001');
-  const nombre = process.env.SEED_ADMIN_NOMBRE || 'Administrador';
-  const primerApellido = process.env.SEED_ADMIN_APELLIDO || 'Principal';
-  const telefono = process.env.SEED_ADMIN_TELEFONO || '3000000000';
+const DEFAULT_DEV_SEED_PASSWORD = 'AdminBikeStore2026!';
+
+export function resolveSeedAdminConfig(sourceEnv = process.env) {
+  const isProduction = (sourceEnv.NODE_ENV || '').trim() === 'production';
+  const rawPassword = sourceEnv.SEED_ADMIN_PASSWORD || '';
+
+  if (isProduction) {
+    if (
+      !rawPassword ||
+      rawPassword.trim().length < 16 ||
+      Buffer.byteLength(rawPassword, 'utf8') > 72 ||
+      rawPassword === DEFAULT_DEV_SEED_PASSWORD
+    ) {
+      throw new Error(
+        'Seguridad: En producción SEED_ADMIN_PASSWORD es obligatoria (>= 16 caracteres, <= 72 bytes UTF-8) y no puede usar el valor por defecto.'
+      );
+    }
+  }
+
+  return {
+    email: (sourceEnv.SEED_ADMIN_EMAIL || 'admin@bikestore.local').trim().toLowerCase(),
+    plainPassword: rawPassword || DEFAULT_DEV_SEED_PASSWORD,
+    docTipo: sourceEnv.SEED_ADMIN_DOC_TIPO || 'CC',
+    docNum: normalizeDocumento(sourceEnv.SEED_ADMIN_DOC_NUM || '1000000001'),
+    nombre: sourceEnv.SEED_ADMIN_NOMBRE || 'Administrador',
+    primerApellido: sourceEnv.SEED_ADMIN_APELLIDO || 'Principal',
+    telefono: sourceEnv.SEED_ADMIN_TELEFONO || '3000000000',
+  };
+}
+
+export async function seedInitialAdmin(sourceEnv = process.env) {
+  const { email, plainPassword, docTipo, docNum, nombre, primerApellido, telefono } =
+    resolveSeedAdminConfig(sourceEnv);
 
   const passwordHash = await hashPassword(plainPassword);
 

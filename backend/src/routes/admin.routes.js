@@ -32,13 +32,21 @@ const categoriaBody = z
 
 const estadoBoolBody = z.object({ estado: z.boolean() }).strict();
 
+const precioSchema = z.coerce
+  .number()
+  .positive()
+  .max(9999999999.99, 'El precio no puede exceder 9.999.999.999,99.')
+  .refine((v) => Number.isFinite(v) && /^\d+(\.\d{1,2})?$/.test(String(v)), {
+    message: 'El precio admite máximo 2 decimales.',
+  });
+
 const crearProductoBody = z
   .object({
     id_categoria: z.coerce.number().int().positive(),
     nombre: z.string().trim().min(2).max(150),
     descripcion: z.string().trim().min(2).max(5000),
-    precio: z.coerce.number().positive(),
-    existencias: z.coerce.number().int().min(0),
+    precio: precioSchema,
+    existencias: z.coerce.number().int().min(0).max(1000000),
     imagen_url: urlSchema,
   })
   .strict();
@@ -49,12 +57,12 @@ const actualizarProductoBody = z
     id_categoria: z.coerce.number().int().positive(),
     nombre: z.string().trim().min(2).max(150),
     descripcion: z.string().trim().min(2).max(5000),
-    precio: z.coerce.number().positive(),
+    precio: precioSchema,
     imagen_url: urlSchema,
   })
   .strict();
 
-const existenciasBody = z.object({ existencias: z.coerce.number().int().min(0) }).strict();
+const existenciasBody = z.object({ existencias: z.coerce.number().int().min(0).max(1000000) }).strict();
 
 const productosAdminQuery = z
   .object({
@@ -64,7 +72,7 @@ const productosAdminQuery = z
       .enum(['true', 'false'])
       .transform((v) => v === 'true')
       .optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
@@ -72,7 +80,7 @@ const productosAdminQuery = z
 const usuariosQuery = z
   .object({
     q: z.string().trim().max(100).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
@@ -83,7 +91,7 @@ const rolUsuarioBody = z.object({ rol: z.enum(['ADMIN', 'CLIENTE']) }).strict();
 const pedidosAdminQuery = z
   .object({
     estado: z.enum(['PENDIENTE', 'PAGADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO']).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
@@ -100,7 +108,7 @@ const reembolsoPedidoBody = z.object({ observacion: z.string().trim().max(250).o
 const retractosAdminQuery = z
   .object({
     estado: z.enum(['SOLICITADO', 'APROBADO_RECEPCION', 'COMPLETADO', 'RECHAZADO']).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();

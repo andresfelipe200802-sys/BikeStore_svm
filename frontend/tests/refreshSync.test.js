@@ -438,4 +438,35 @@ describe('refreshSync (A1: UUIDv8, Web Locks, BroadcastChannel y fallback sin lo
     expect(localStorage.getItem(REFRESH_UID_KEY)).toBeNull();
     expect(onAviso).not.toHaveBeenCalled();
   });
+
+  it('descarta mensajes malformados en BroadcastChannel (token no string o usuario inválido)', () => {
+    const MockBus = crearMockBroadcastChannelBus();
+    vi.stubGlobal('BroadcastChannel', MockBus);
+
+    const coord = crearCoordinadorRefresh();
+    const recibidos = [];
+    const desuscribir = coord.suscribirSyncAuth({
+      onTokenActualizado: (payload) => recibidos.push(payload),
+    });
+
+    const emisorExterno = new MockBus(AUTH_SYNC_CHANNEL);
+    emisorExterno.postMessage({ type: 'TOKEN_ACTUALIZADO', token: { malicioso: true } });
+    emisorExterno.postMessage({ type: 'TOKEN_ACTUALIZADO', token: '   ' });
+    emisorExterno.postMessage({ type: 'TOKEN_ACTUALIZADO', token: 'jwt-ok', usuario: ['invalido'] });
+    expect(recibidos).toHaveLength(0);
+
+    emisorExterno.postMessage({
+      type: 'TOKEN_ACTUALIZADO',
+      token: 'jwt-valido-123',
+      usuario: { id_usuario: 7, rol: 'CLIENTE' },
+      rotacionUid: '550e8400-e29b-41d4-a716-446655440000',
+      expiresIn: 900,
+    });
+    expect(recibidos).toHaveLength(1);
+    expect(recibidos[0].token).toBe('jwt-valido-123');
+
+    desuscribir();
+    coord.destruir();
+    emisorExterno.close();
+  });
 });

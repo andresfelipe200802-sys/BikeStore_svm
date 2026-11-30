@@ -1,5 +1,8 @@
 import * as pedidosService from '../services/pedidos.service.js';
-import { requireUuidIdempotencyKey } from '../utils/idempotency.js';
+import {
+  parseOptionalPaymentIdempotencyKey,
+  requireUuidIdempotencyKey,
+} from '../utils/idempotency.js';
 
 export async function crearPedido(req, res, next) {
   try {
@@ -30,7 +33,7 @@ export async function obtenerPedido(req, res, next) {
 
 export async function pagarPedido(req, res, next) {
   try {
-    const idemKey = req.get('Idempotency-Key')?.trim() || null;
+    const idemKey = parseOptionalPaymentIdempotencyKey(req.get('Idempotency-Key'));
     const datos = await pedidosService.ejecutarPagoSimulado(
       req.usuario.id_usuario,
       req.validatedParams.id,

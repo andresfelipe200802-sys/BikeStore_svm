@@ -5,8 +5,8 @@ import { containsSensitiveCardData } from '../utils/documento.js';
 import { calcularFechaLimiteRetractoBogota, obtenerVentanaFestivosRetracto } from '../utils/festivos.js';
 
 export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_reembolso, items }) {
-  if (containsSensitiveCardData(datos_reembolso)) {
-    throw new AppError(400, 'VALIDACION_INVALIDA', 'No incluyas números completos de tarjeta ni CVV en datos_reembolso.');
+  if (containsSensitiveCardData(datos_reembolso) || containsSensitiveCardData(motivo)) {
+    throw new AppError(400, 'VALIDACION_INVALIDA', 'No incluyas números completos de tarjeta ni CVV en motivo ni en datos_reembolso.');
   }
 
   return withTransaction(async (client) => {
@@ -152,7 +152,23 @@ export async function listarRetractosCliente(idUsuario, { page, limit }) {
 
 export async function obtenerRetractoCliente(idUsuario, idRetracto) {
   const { rows } = await query(
-    `SELECT * FROM retracto WHERE id_retracto = $1 AND id_usuario = $2`,
+    `SELECT
+       id_retracto,
+       id_pedido,
+       id_usuario,
+       tipo_retracto,
+       motivo,
+       datos_reembolso,
+       estado_retracto,
+       estado_reembolso,
+       monto_reembolso,
+       fecha_solicitud,
+       fecha_limite_reembolso,
+       fecha_recepcion_fisica,
+       fecha_reembolso,
+       observacion_admin
+     FROM retracto
+     WHERE id_retracto = $1 AND id_usuario = $2`,
     [idRetracto, idUsuario]
   );
   if (rows.length === 0) {

@@ -61,7 +61,7 @@ export function obtenerAyudaDocumento(tipoDocumento) {
  */
 export function containsSensitiveCardData(texto) {
   if (!texto) return false;
-  const soloDigitos = String(texto).replace(/[\s-]/g, '');
+  const soloDigitos = String(texto).replace(/[\s./-]/g, '');
   if (/[0-9]{13,19}/.test(soloDigitos)) return true;
   if (/\bcvv\s*[:=]?\s*[0-9]{3,4}\b/i.test(String(texto))) return true;
   return false;

@@ -114,6 +114,18 @@ function celdaEncabezado(valor) {
   };
 }
 
+/**
+ * Neutraliza prefijos peligrosos de inyección de fórmulas en hojas de cálculo (=, +, -, @, tab, CR)
+ * anteponiendo apóstrofo literal en celdas de texto originadas por usuarios/datos externos.
+ */
+export function neutralizarFormulaCelda(valor) {
+  const texto = String(valor ?? '');
+  if (/^[=+\-@\t\r]/.test(texto)) {
+    return `'${texto}`;
+  }
+  return texto;
+}
+
 export function construirHojasExcel({ resumen = {}, ventas = [] } = {}) {
   const kpis = construirResumenKpis(resumen);
   const topProductos = construirFilasTopProductos(resumen);
@@ -155,8 +167,8 @@ export function construirHojasExcel({ resumen = {}, ventas = [] } = {}) {
       ? filasVentas.map((f) => [
           { value: f.id_pedido, type: String },
           { value: f.fecha_pago_bogota, type: String },
-          { value: f.cliente, type: String },
-          { value: f.cliente_correo, type: String },
+          { value: neutralizarFormulaCelda(f.cliente), type: String },
+          { value: neutralizarFormulaCelda(f.cliente_correo), type: String },
           { value: f.estado_pedido, type: String },
           { value: f.metodo_pago, type: String },
           { value: f.estado_pago, type: String },

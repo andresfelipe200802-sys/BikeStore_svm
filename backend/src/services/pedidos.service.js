@@ -82,6 +82,25 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
         );
       }
 
+      // 2b. Limitar bucles de reserva/cancelación sin pago para proteger disponibilidad de inventario
+      const cancelLoopRes = await client.query(
+        `SELECT COUNT(*)::INTEGER AS cancelados_recientes
+         FROM pedido
+         WHERE id_usuario = $1
+           AND estado_pedido = 'CANCELADO'
+           AND cancelado_por = $1
+           AND estado_reembolso_cancelacion = 'NO_APLICA'
+           AND fecha_cancelacion >= CURRENT_TIMESTAMP - INTERVAL '15 minutes'`,
+        [idUsuario]
+      );
+      if (cancelLoopRes.rows[0].cancelados_recientes >= 5) {
+        throw new AppError(
+          429,
+          'RATE_LIMIT_EXCEDIDO',
+          'Has cancelado demasiadas reservas sin pago recientemente. Intenta nuevamente más tarde.'
+        );
+      }
+
       // 3. Bloquear productos en orden ascendente por id_producto (jerarquía fija, FOR NO KEY UPDATE OF p)
       const productIds = itemsRes.rows.map((i) => i.id_producto);
       const prodRes = await client.query(
@@ -369,8 +388,11 @@ export async function ejecutarPagoSimulado(idUsuario, idPedido, payload, idempot
 }
 
 export async function cancelarPedidoCliente(idUsuario, idPedido, { motivo_cancelacion, datos_reembolso }) {
-  if (datos_reembolso && containsSensitiveCardData(datos_reembolso)) {
-    throw new AppError(400, 'VALIDACION_INVALIDA', 'No incluyas números completos de tarjeta ni CVV en los datos de reembolso.');
+  if (
+    (datos_reembolso && containsSensitiveCardData(datos_reembolso)) ||
+    (motivo_cancelacion && containsSensitiveCardData(motivo_cancelacion))
+  ) {
+    throw new AppError(400, 'VALIDACION_INVALIDA', 'No incluyas números completos de tarjeta ni CVV en los datos de cancelación o reembolso.');
   }
 
   return withTransaction(async (client) => {

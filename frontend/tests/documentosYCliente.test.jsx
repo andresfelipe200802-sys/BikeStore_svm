@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   apiRequest,
+  catalogoApi,
   construirQueryString,
+  encodePathSegment,
   limpiarPayload,
   setAuthInvalidatedHandler,
   setAuthTokenProvider,
@@ -34,8 +36,31 @@ describe('documentos, formato y cliente HTTP', () => {
     expect(isValidDocumento('PPT', '987654321')).toBe(true);
 
     expect(containsSensitiveCardData('4111 1111 1111 1111')).toBe(true);
+    expect(containsSensitiveCardData('4111.1111.1111.1111')).toBe(true);
+    expect(containsSensitiveCardData('4111/1111/1111/1111')).toBe(true);
     expect(containsSensitiveCardData('Tarjeta con CVV: 842')).toBe(true);
     expect(containsSensitiveCardData('Nequi 3001234567 - Juan Pérez')).toBe(false);
+  });
+
+  it('codifica segmentos dinámicos de ruta y bloquea vectores de path traversal en client.js', async () => {
+    expect(encodePathSegment(42)).toBe('42');
+    expect(encodePathSegment('../admin/usuarios')).toBe('..%2Fadmin%2Fusuarios');
+    expect(() => encodePathSegment('')).toThrow(/no es válido/);
+    expect(() => encodePathSegment('.')).toThrow(/no es válido/);
+    expect(() => encodePathSegment('..')).toThrow(/no es válido/);
+    expect(() => encodePathSegment(null)).toThrow(/obligatorio/);
+
+    const seenUrls = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        seenUrls.push(url);
+        return new Response(JSON.stringify({ ok: true, datos: { id_producto: 1 } }), { status: 200 });
+      })
+    );
+
+    await catalogoApi.productoPorId('../admin/usuarios');
+    expect(seenUrls).toEqual(['/api/productos/..%2Fadmin%2Fusuarios']);
   });
 
   it('limpia query strings vacíos y payloads .strict() incluyendo arrays anidados', () => {

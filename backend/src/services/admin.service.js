@@ -229,6 +229,10 @@ export async function cambiarEstadoUsuario(targetUserId, { estado_usuario }) {
 
     if (estado_usuario === 'INACTIVO') {
       await revocarSesionesUsuarioLocked(client, targetUserId, 'ADMIN_INACTIVACION');
+      await client.query(
+        `UPDATE token_recuperacion SET fecha_uso = CURRENT_TIMESTAMP WHERE id_usuario = $1 AND fecha_uso IS NULL`,
+        [targetUserId]
+      );
     }
 
     const upd = await client.query(
@@ -263,6 +267,10 @@ export async function cambiarRolUsuario(adminId, targetUserId, { rol }) {
     }
 
     await revocarSesionesUsuarioLocked(client, targetUserId, 'LOGOUT_GLOBAL');
+    await client.query(
+      `UPDATE token_recuperacion SET fecha_uso = CURRENT_TIMESTAMP WHERE id_usuario = $1 AND fecha_uso IS NULL`,
+      [targetUserId]
+    );
 
     await client.query(
       `UPDATE usuario_rol
@@ -763,7 +771,21 @@ export async function confirmarReembolsoRetractoAdmin(adminId, idRetracto, { obs
 }
 
 // ---------------- Reportes Netos (America/Bogota, máx 90 días, 5000 filas) ----------------
+function esFechaCalendarioIsoValida(isoDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) return false;
+  const parsed = new Date(`${isoDate}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return parsed.toISOString().slice(0, 10) === isoDate;
+}
+
 function validarRangoReportes(desde, hasta) {
+  if (!esFechaCalendarioIsoValida(desde) || !esFechaCalendarioIsoValida(hasta)) {
+    throw new AppError(
+      400,
+      'VALIDACION_INVALIDA',
+      'Las fechas desde y hasta deben ser fechas de calendario válidas (YYYY-MM-DD).'
+    );
+  }
   const startMs = Date.parse(`${desde}T00:00:00Z`);
   const endMs = Date.parse(`${hasta}T00:00:00Z`);
   if (Number.isNaN(startMs) || Number.isNaN(endMs) || startMs > endMs) {
