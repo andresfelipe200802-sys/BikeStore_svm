@@ -1,0 +1,1266 @@
+{
+  "proyecto": "BikeStore (Web_BikeStore_svm)",
+  "fecha_ejecucion": "2026-12-02T04:05:06.368Z",
+  "entorno": {
+    "base_url": "http://localhost:3100",
+    "base_datos": "bikestore_caja_negra",
+    "navegador": "No aplica (API REST)"
+  },
+  "resumen": {
+    "total": 121,
+    "pasa": 121,
+    "falla": 0,
+    "error": 0,
+    "porcentaje_exito": 100
+  },
+  "por_tecnica": {
+    "Partición de equivalencia": {
+      "total": 27,
+      "pasa": 27,
+      "falla": 0,
+      "error": 0
+    },
+    "Valores límite": {
+      "total": 41,
+      "pasa": 41,
+      "falla": 0,
+      "error": 0
+    },
+    "Tabla de decisiones": {
+      "total": 18,
+      "pasa": 18,
+      "falla": 0,
+      "error": 0
+    },
+    "Transición de estados": {
+      "total": 14,
+      "pasa": 14,
+      "falla": 0,
+      "error": 0
+    },
+    "Casos de uso": {
+      "total": 11,
+      "pasa": 11,
+      "falla": 0,
+      "error": 0
+    },
+    "Reglas de seguridad": {
+      "total": 10,
+      "pasa": 10,
+      "falla": 0,
+      "error": 0
+    }
+  },
+  "casos": [
+    {
+      "id": "PE-01",
+      "tecnica": "Partición de equivalencia",
+      "campo": "tipo_documento",
+      "regla": "Debe pertenecer al catálogo CC, TI, CE, PASAPORTE, PPT",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-02",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (CC)",
+      "regla": "CC exige 6 a 10 dígitos",
+      "esperado": "Rechazo 400 por 5 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-03",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (CC)",
+      "regla": "CC válida de 6 dígitos",
+      "esperado": "Aceptación 201",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-04",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (CC)",
+      "regla": "CC no admite 11 dígitos",
+      "esperado": "Rechazo 400",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-05",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (CC)",
+      "regla": "CC solo admite dígitos",
+      "esperado": "Rechazo 400 con letras",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-06",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (TI)",
+      "regla": "TI exige 10 u 11 dígitos",
+      "esperado": "Rechazo 400 con 9 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-07",
+      "tecnica": "Partición de equivalencia",
+      "campo": "numero_documento (PASAPORTE)",
+      "regla": "PASAPORTE alfanumérico de 5 a 20",
+      "esperado": "Aceptación 201 con AB123",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-08",
+      "tecnica": "Partición de equivalencia",
+      "campo": "nombre",
+      "regla": "Longitud mínima 2",
+      "esperado": "Rechazo 400 con 1 carácter",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-09",
+      "tecnica": "Partición de equivalencia",
+      "campo": "nombre",
+      "regla": "Cadena alfabética normal",
+      "esperado": "Aceptación 201",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-10",
+      "tecnica": "Partición de equivalencia",
+      "campo": "correo",
+      "regla": "Formato de correo válido",
+      "esperado": "Rechazo 400 sin @",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-11",
+      "tecnica": "Partición de equivalencia",
+      "campo": "correo",
+      "regla": "Correo único y bien formado",
+      "esperado": "Aceptación 201",
+      "estado": "PASA",
+      "obtenido": "Registro y login correctos",
+      "observacion": ""
+    },
+    {
+      "id": "PE-12",
+      "tecnica": "Partición de equivalencia",
+      "campo": "correo",
+      "regla": "No se admite correo duplicado",
+      "esperado": "Rechazo 409 CORREO_DUPLICADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / CORREO_DUPLICADO",
+      "observacion": ""
+    },
+    {
+      "id": "PE-13",
+      "tecnica": "Partición de equivalencia",
+      "campo": "telefono",
+      "regla": "Longitud mínima 7",
+      "esperado": "Rechazo 400 con 6 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-14",
+      "tecnica": "Partición de equivalencia",
+      "campo": "telefono",
+      "regla": "Teléfono válido en rango 7–20",
+      "esperado": "Aceptación 201 con 3101234567",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-15",
+      "tecnica": "Partición de equivalencia",
+      "campo": "contrasena",
+      "regla": "Longitud mínima 8",
+      "esperado": "Rechazo 400 con 7 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-16",
+      "tecnica": "Partición de equivalencia",
+      "campo": "contrasena",
+      "regla": "Contraseña válida en rango 8–72 bytes",
+      "esperado": "Aceptación 201 con ClaveSegura2026",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-17",
+      "tecnica": "Partición de equivalencia",
+      "campo": "segundo_apellido",
+      "regla": "Si se envía, longitud mínima 1",
+      "esperado": "Rechazo 400 con cadena vacía",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-18",
+      "tecnica": "Partición de equivalencia",
+      "campo": "segundo_apellido",
+      "regla": "Campo opcional anulable",
+      "esperado": "Aceptación 201 con null",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "PE-19",
+      "tecnica": "Partición de equivalencia",
+      "campo": "Cuerpo de registro",
+      "regla": "Esquema estricto sin campos adicionales",
+      "esperado": "Rechazo 400 con campo extra",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-20",
+      "tecnica": "Partición de equivalencia",
+      "campo": "login.correo",
+      "regla": "Usuario inexistente",
+      "esperado": "Rechazo 401",
+      "estado": "PASA",
+      "obtenido": "HTTP 401 / CREDENCIALES_INVALIDAS",
+      "observacion": ""
+    },
+    {
+      "id": "PE-21",
+      "tecnica": "Partición de equivalencia",
+      "campo": "login.contrasena",
+      "regla": "Contraseña incorrecta",
+      "esperado": "Rechazo 401",
+      "estado": "PASA",
+      "obtenido": "HTTP 401 / CREDENCIALES_INVALIDAS",
+      "observacion": ""
+    },
+    {
+      "id": "PE-22",
+      "tecnica": "Partición de equivalencia",
+      "campo": "categoria.nombre",
+      "regla": "Longitud mínima 2",
+      "esperado": "Rechazo 400 con 1 carácter",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-23",
+      "tecnica": "Partición de equivalencia",
+      "campo": "producto.descripcion",
+      "regla": "Longitud mínima 2",
+      "esperado": "Rechazo 400 con 1 carácter",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-24",
+      "tecnica": "Partición de equivalencia",
+      "campo": "producto.imagen_url",
+      "regla": "Solo http/https",
+      "esperado": "Rechazo 400 con ftp://",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-25",
+      "tecnica": "Partición de equivalencia",
+      "campo": "producto.imagen_url",
+      "regla": "Prohibido host local",
+      "esperado": "Rechazo 400 con localhost",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-26",
+      "tecnica": "Partición de equivalencia",
+      "campo": "producto.imagen_url",
+      "regla": "Prohibido formato SVG",
+      "esperado": "Rechazo 400 con .svg",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "PE-27",
+      "tecnica": "Partición de equivalencia",
+      "campo": "producto.imagen_url",
+      "regla": "URL https pública",
+      "esperado": "Aceptación 201",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-01",
+      "tecnica": "Valores límite",
+      "campo": "nombre",
+      "regla": "Límite inferior permitido = 2",
+      "esperado": "Aceptación 201 con 2 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-02",
+      "tecnica": "Valores límite",
+      "campo": "nombre",
+      "regla": "Límite superior permitido = 100",
+      "esperado": "Aceptación 201 con 100 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-03",
+      "tecnica": "Valores límite",
+      "campo": "nombre",
+      "regla": "Límite superior permitido = 100",
+      "esperado": "Rechazo 400 con 101 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-04",
+      "tecnica": "Valores límite",
+      "campo": "telefono",
+      "regla": "Límite inferior permitido = 7",
+      "esperado": "Aceptación 201 con 7 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-05",
+      "tecnica": "Valores límite",
+      "campo": "telefono",
+      "regla": "Límite superior permitido = 20",
+      "esperado": "Aceptación 201 con 20 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-06",
+      "tecnica": "Valores límite",
+      "campo": "telefono",
+      "regla": "Límite superior permitido = 20",
+      "esperado": "Rechazo 400 con 21 dígitos",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-07",
+      "tecnica": "Valores límite",
+      "campo": "contrasena",
+      "regla": "Límite inferior permitido = 8",
+      "esperado": "Aceptación 201 con 8 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-08",
+      "tecnica": "Valores límite",
+      "campo": "contrasena",
+      "regla": "Justo por encima del mínimo",
+      "esperado": "Aceptación 201 con 9 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-09",
+      "tecnica": "Valores límite",
+      "campo": "contrasena (bytes UTF-8)",
+      "regla": "Máximo 72 bytes",
+      "esperado": "Aceptación 201 con 72 caracteres ASCII = 72 bytes",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-10",
+      "tecnica": "Valores límite",
+      "campo": "contrasena (bytes UTF-8)",
+      "regla": "Máximo 72 bytes",
+      "esperado": "Rechazo 400 con 73 caracteres ASCII = 73 bytes",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-11",
+      "tecnica": "Valores límite",
+      "campo": "contrasena (bytes UTF-8)",
+      "regla": "Máximo 72 bytes",
+      "esperado": "Aceptación 201 con 36 «ñ» = 72 bytes",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-12",
+      "tecnica": "Valores límite",
+      "campo": "contrasena (bytes UTF-8)",
+      "regla": "Máximo 72 bytes",
+      "esperado": "Rechazo 400 con 37 «ñ» = 74 bytes",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-13",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Debe ser mayor que 0",
+      "esperado": "Rechazo 400 con 0",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-14",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Precio mínimo positivo",
+      "esperado": "Aceptación 201 con 0.01",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-15",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Máximo 2 decimales",
+      "esperado": "Aceptación 201 con 1234.56",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-16",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Máximo 2 decimales",
+      "esperado": "Rechazo 400 con 1234.567",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-17",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "No admite negativos",
+      "esperado": "Rechazo 400 con -1",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-18",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Máximo 9.999.999.999,99",
+      "esperado": "Aceptación 201 en el límite",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-19",
+      "tecnica": "Valores límite",
+      "campo": "producto.precio",
+      "regla": "Máximo 9.999.999.999,99",
+      "esperado": "Rechazo 400 con 10.000.000.000",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-20",
+      "tecnica": "Valores límite",
+      "campo": "producto.existencias",
+      "regla": "Mínimo 0",
+      "esperado": "Aceptación 201 con 0",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-21",
+      "tecnica": "Valores límite",
+      "campo": "producto.existencias",
+      "regla": "Mínimo 0",
+      "esperado": "Rechazo 400 con -1",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-22",
+      "tecnica": "Valores límite",
+      "campo": "producto.existencias",
+      "regla": "Máximo 1.000.000",
+      "esperado": "Aceptación 201 en el límite",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-23",
+      "tecnica": "Valores límite",
+      "campo": "producto.existencias",
+      "regla": "Máximo 1.000.000",
+      "esperado": "Rechazo 400 con 1.000.001",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-24",
+      "tecnica": "Valores límite",
+      "campo": "producto.existencias",
+      "regla": "Entero obligatorio",
+      "esperado": "Rechazo 400 con 1.5",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-25",
+      "tecnica": "Valores límite",
+      "campo": "carrito.cantidad",
+      "regla": "Mínimo 1",
+      "esperado": "Rechazo 400 con 0",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-26",
+      "tecnica": "Valores límite",
+      "campo": "carrito.cantidad",
+      "regla": "Mínimo 1",
+      "esperado": "Aceptación 201 con 1",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-27",
+      "tecnica": "Valores límite",
+      "campo": "carrito.cantidad",
+      "regla": "Máximo 1.000",
+      "esperado": "Rechazo 400 con 1.001",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-28",
+      "tecnica": "Valores límite",
+      "campo": "pedido.direccion_envio",
+      "regla": "Longitud mínima 5",
+      "esperado": "Rechazo 400 con 4 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-29",
+      "tecnica": "Valores límite",
+      "campo": "pedido.direccion_envio",
+      "regla": "Longitud mínima 5",
+      "esperado": "Aceptación 201 con 5 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-30",
+      "tecnica": "Valores límite",
+      "campo": "pedido.direccion_envio",
+      "regla": "Longitud máxima 255",
+      "esperado": "Rechazo 400 con 256 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-31",
+      "tecnica": "Valores límite",
+      "campo": "pago.referencia_simulada",
+      "regla": "Longitud mínima 4",
+      "esperado": "Rechazo 400 con 3 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-32",
+      "tecnica": "Valores límite",
+      "campo": "pago.referencia_simulada",
+      "regla": "Longitud mínima 4",
+      "esperado": "Aceptación 201 con 4 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-33",
+      "tecnica": "Valores límite",
+      "campo": "pago.referencia_simulada",
+      "regla": "Longitud máxima 40",
+      "esperado": "Aceptación 201 con 40 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "VL-34",
+      "tecnica": "Valores límite",
+      "campo": "pago.referencia_simulada",
+      "regla": "Longitud máxima 40",
+      "esperado": "Rechazo 400 con 41 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-35",
+      "tecnica": "Valores límite",
+      "campo": "cancelacion.motivo_cancelacion",
+      "regla": "Mínimo 3 si se envía",
+      "esperado": "Rechazo 400 con 2 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-36",
+      "tecnica": "Valores límite",
+      "campo": "cancelacion.motivo_cancelacion",
+      "regla": "Mínimo 3 si se envía",
+      "esperado": "Aceptación 200 con 3 caracteres (\"Mal\")",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "VL-37",
+      "tecnica": "Valores límite",
+      "campo": "catalogo.q",
+      "regla": "Longitud máxima 100",
+      "esperado": "Aceptación 200 con 100 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "VL-38",
+      "tecnica": "Valores límite",
+      "campo": "catalogo.q",
+      "regla": "Longitud máxima 100",
+      "esperado": "Rechazo 400 con 101 caracteres",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-39",
+      "tecnica": "Valores límite",
+      "campo": "paginacion.page",
+      "regla": "Mínimo 1",
+      "esperado": "Rechazo 400 con 0",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "VL-40",
+      "tecnica": "Valores límite",
+      "campo": "paginacion.limit",
+      "regla": "Máximo 50",
+      "esperado": "Aceptación 200 con 50",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "VL-41",
+      "tecnica": "Valores límite",
+      "campo": "paginacion.limit",
+      "regla": "Máximo 50",
+      "esperado": "Rechazo 400 con 51",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-01",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (carrito con ítems)",
+      "regla": "C1=No (carrito vacío) => no crear pedido",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-02",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (stock suficiente)",
+      "regla": "C3=No (stock 0) => rechazar al agregar",
+      "esperado": "Rechazo 409 STOCK_INSUFICIENTE",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / STOCK_INSUFICIENTE",
+      "observacion": ""
+    },
+    {
+      "id": "TD-03",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (stock suficiente)",
+      "regla": "C3=No al confirmar (stock reducido tras agregar)",
+      "esperado": "Rechazo 409 STOCK_INSUFICIENTE",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / STOCK_INSUFICIENTE",
+      "observacion": ""
+    },
+    {
+      "id": "TD-04",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (producto activo)",
+      "regla": "C2=No (producto inactivo) => rechazar",
+      "esperado": "Rechazo 409 STOCK_INSUFICIENTE",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / STOCK_INSUFICIENTE",
+      "observacion": ""
+    },
+    {
+      "id": "TD-05",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (Todas condiciones válidas)",
+      "regla": "C1..C5=Sí => crear pedido PENDIENTE",
+      "esperado": "Aceptación 201 PENDIENTE",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "TD-06",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (sin pedido pendiente)",
+      "regla": "C4=No (ya existe pendiente vigente) => rechazar",
+      "esperado": "Rechazo 409 PEDIDO_PENDIENTE_ACTIVO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / PEDIDO_PENDIENTE_ACTIVO",
+      "observacion": ""
+    },
+    {
+      "id": "TD-07",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pedido (precio sin cambios)",
+      "regla": "C5=No (precio cambió) => 409 PRECIO_ACTUALIZADO",
+      "esperado": "Rechazo 409 PRECIO_ACTUALIZADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / PRECIO_ACTUALIZADO",
+      "observacion": ""
+    },
+    {
+      "id": "TD-08",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pago (aprobación simulada)",
+      "regla": "Referencia que NO termina en 00 => APROBADO",
+      "esperado": "201 con estado_pago APROBADO y pedido PAGADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "TD-09",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pago (rechazo simulado)",
+      "regla": "Referencia que termina en 00 => RECHAZADO",
+      "esperado": "201 con estado_pago RECHAZADO y pedido PENDIENTE",
+      "estado": "PASA",
+      "obtenido": "HTTP 201",
+      "observacion": ""
+    },
+    {
+      "id": "TD-10",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pago (pedido ya pagado)",
+      "regla": "Pago APROBADO previo => no permitir segundo pago",
+      "esperado": "Rechazo 409 PEDIDO_YA_PAGADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / PEDIDO_YA_PAGADO",
+      "observacion": ""
+    },
+    {
+      "id": "TD-11",
+      "tecnica": "Tabla de decisiones",
+      "campo": "cancelación (pedido no pagado)",
+      "regla": "PAGADO=No => reembolso NO_APLICA",
+      "esperado": "200 estado_reembolso_cancelacion NO_APLICA",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TD-12",
+      "tecnica": "Tabla de decisiones",
+      "campo": "cancelación (pedido pagado sin datos)",
+      "regla": "PAGADO=Sí y datos_reembolso ausente => rechazar",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-13",
+      "tecnica": "Tabla de decisiones",
+      "campo": "cancelación (pedido pagado con datos)",
+      "regla": "PAGADO=Sí y datos válidos => PENDIENTE_REEMBOLSO",
+      "esperado": "200 estado_reembolso_cancelacion PENDIENTE_REEMBOLSO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TD-14",
+      "tecnica": "Tabla de decisiones",
+      "campo": "reembolso de cancelación (admin)",
+      "regla": "Solo si PENDIENTE_REEMBOLSO => REEMBOLSADO",
+      "esperado": "200 con estado_reembolso REEMBOLSADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TD-15",
+      "tecnica": "Tabla de decisiones",
+      "campo": "reembolso de cancelación (admin)",
+      "regla": "Reembolso ya aplicado => transición inválida",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-16",
+      "tecnica": "Tabla de decisiones",
+      "campo": "retracto (cantidad)",
+      "regla": "Cantidad solicitada <= cantidad comprada",
+      "esperado": "Rechazo 409 CANTIDAD_RETRACTO_EXCEDIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / CANTIDAD_RETRACTO_EXCEDIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-17",
+      "tecnica": "Tabla de decisiones",
+      "campo": "retracto (estado del pedido)",
+      "regla": "Solo pedidos ENTREGADO",
+      "esperado": "Rechazo 409 sobre pedido PAGADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TD-18",
+      "tecnica": "Tabla de decisiones",
+      "campo": "pago (pedido cancelado)",
+      "regla": "R4: pedido CANCELADO => no permitir pago",
+      "esperado": "Rechazo 409 RESERVA_EXPIRADA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / RESERVA_EXPIRADA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-01",
+      "tecnica": "Transición de estados",
+      "campo": "pedido PENDIENTE -> ENVIADO",
+      "regla": "No se puede enviar sin pago",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-02",
+      "tecnica": "Transición de estados",
+      "campo": "pedido PENDIENTE -> ENTREGADO",
+      "regla": "No se puede entregar sin pago ni envío",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-03",
+      "tecnica": "Transición de estados",
+      "campo": "pedido PENDIENTE -> CANCELADO (admin)",
+      "regla": "Cancelación administrativa exige motivo",
+      "esperado": "Aceptación 200 CANCELADO con motivo",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TE-04",
+      "tecnica": "Transición de estados",
+      "campo": "pedido PAGADO -> ENVIADO",
+      "regla": "Transición válida",
+      "esperado": "Aceptación 200 ENVIADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TE-05",
+      "tecnica": "Transición de estados",
+      "campo": "pedido ENVIADO -> ENTREGADO",
+      "regla": "Transición válida",
+      "esperado": "Aceptación 200 ENTREGADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TE-06",
+      "tecnica": "Transición de estados",
+      "campo": "pedido ENTREGADO -> CANCELADO",
+      "regla": "Transición inválida",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-07",
+      "tecnica": "Transición de estados",
+      "campo": "pedido CANCELADO -> ENVIADO",
+      "regla": "Transición inválida",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-08",
+      "tecnica": "Transición de estados",
+      "campo": "retracto SOLICITADO -> recepción",
+      "regla": "No se recibe sin aprobación previa",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-09",
+      "tecnica": "Transición de estados",
+      "campo": "retracto decision duplicada",
+      "regla": "Solo se decide una vez",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-10",
+      "tecnica": "Transición de estados",
+      "campo": "retracto recepción (suma de unidades)",
+      "regla": "buen estado + dañadas = devueltas",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-11",
+      "tecnica": "Transición de estados",
+      "campo": "retracto APROBADO_RECEPCION -> inspección",
+      "regla": "Inspección válida genera reembolso pendiente",
+      "esperado": "200 estado_reembolso PENDIENTE_REEMBOLSO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TE-12",
+      "tecnica": "Transición de estados",
+      "campo": "retracto PENDIENTE_REEMBOLSO -> COMPLETADO",
+      "regla": "Confirmación de reembolso completa el retracto",
+      "esperado": "200 estado_retracto COMPLETADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "TE-13",
+      "tecnica": "Transición de estados",
+      "campo": "retracto COMPLETADO -> reembolso",
+      "regla": "No se reembolsa dos veces",
+      "esperado": "Rechazo 409 TRANSICION_ESTADO_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / TRANSICION_ESTADO_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "TE-14",
+      "tecnica": "Transición de estados",
+      "campo": "retracto SOLICITADO -> RECHAZADO",
+      "regla": "Decisión de rechazo cierra el flujo",
+      "esperado": "200 estado_retracto RECHAZADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-01",
+      "tecnica": "Casos de uso",
+      "campo": "Catálogo público",
+      "regla": "Lista solo productos y categorías activas con metadatos de paginación",
+      "esperado": "200 con items y meta",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-02",
+      "tecnica": "Casos de uso",
+      "campo": "Catálogo: búsqueda y orden",
+      "regla": "Filtro por texto, categoría y orden por precio",
+      "esperado": "200 con orden ascendente de precios",
+      "estado": "PASA",
+      "obtenido": "HTTP 200; precios=0.01,1234.56,100000,100000,100000,100000",
+      "observacion": ""
+    },
+    {
+      "id": "CU-03",
+      "tecnica": "Casos de uso",
+      "campo": "Detalle de producto inactivo",
+      "regla": "Un producto inactivo no es visible públicamente",
+      "esperado": "Rechazo 404",
+      "estado": "PASA",
+      "obtenido": "HTTP 404 / RECURSO_NO_ENCONTRADO",
+      "observacion": ""
+    },
+    {
+      "id": "CU-04",
+      "tecnica": "Casos de uso",
+      "campo": "Registro + login + perfil",
+      "regla": "El cliente autenticado consulta y actualiza su perfil",
+      "esperado": "200 con datos actualizados",
+      "estado": "PASA",
+      "obtenido": "actualizar=HTTP 200; consultar=HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-05",
+      "tecnica": "Casos de uso",
+      "campo": "Carrito: agregar, actualizar y eliminar",
+      "regla": "Operaciones CRUD del carrito activo",
+      "esperado": "201, 200 y 200 con carrito vacío final",
+      "estado": "PASA",
+      "obtenido": "agregar=HTTP 201; actualizar=HTTP 200; eliminar=HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-06",
+      "tecnica": "Casos de uso",
+      "campo": "Compra E2E",
+      "regla": "Carrito -> pedido -> pago -> envío -> entrega",
+      "esperado": "Pedido ENTREGADO y pago APROBADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-07",
+      "tecnica": "Casos de uso",
+      "campo": "Administración de catálogo",
+      "regla": "CRUD de categoría y producto, cambio de estado y ajuste de existencias",
+      "esperado": "Todas las operaciones 200/201",
+      "estado": "PASA",
+      "obtenido": "categoría=HTTP 201; producto=HTTP 201; edición=HTTP 200; stock=HTTP 200; estado=HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-08",
+      "tecnica": "Casos de uso",
+      "campo": "Retracto E2E",
+      "regla": "Solicitud -> aprobación -> recepción -> reembolso",
+      "esperado": "Retracto COMPLETADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "CU-09",
+      "tecnica": "Casos de uso",
+      "campo": "Control de acceso por rol",
+      "regla": "Cliente no accede a administración; anónimo no accede a recursos privados",
+      "esperado": "403 ROL_NO_AUTORIZADO y 401 TOKEN_INVALIDO",
+      "estado": "PASA",
+      "obtenido": "cliente=HTTP 403 / ROL_NO_AUTORIZADO; anónimo=HTTP 401 / TOKEN_INVALIDO",
+      "observacion": ""
+    },
+    {
+      "id": "CU-10",
+      "tecnica": "Casos de uso",
+      "campo": "Eliminación de categoría con productos",
+      "regla": "No se elimina una categoría con productos asociados",
+      "esperado": "Rechazo 409 CATEGORIA_CON_PRODUCTOS",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / CATEGORIA_CON_PRODUCTOS",
+      "observacion": ""
+    },
+    {
+      "id": "CU-11",
+      "tecnica": "Casos de uso",
+      "campo": "Reportes administrativos",
+      "regla": "Resumen y ventas por rango de fechas",
+      "esperado": "200 con datos agregados",
+      "estado": "PASA",
+      "obtenido": "resumen=HTTP 200; ventas=HTTP 200",
+      "observacion": ""
+    },
+    {
+      "id": "SG-01",
+      "tecnica": "Reglas de seguridad",
+      "campo": "cancelación.datos_reembolso",
+      "regla": "No aceptar números completos de tarjeta",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "SG-02",
+      "tecnica": "Reglas de seguridad",
+      "campo": "retracto.motivo",
+      "regla": "No aceptar CVV en texto libre",
+      "esperado": "Rechazo 400 VALIDACION_INVALIDA",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "SG-03",
+      "tecnica": "Reglas de seguridad",
+      "campo": "producto.imagen_url",
+      "regla": "No aceptar credenciales embebidas en URL",
+      "esperado": "Rechazo 400",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "SG-04",
+      "tecnica": "Reglas de seguridad",
+      "campo": "producto.imagen_url",
+      "regla": "No aceptar IP privada",
+      "esperado": "Rechazo 400",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "SG-05",
+      "tecnica": "Reglas de seguridad",
+      "campo": "reportes.desde",
+      "regla": "Formato YYYY-MM-DD",
+      "esperado": "Rechazo 400 con formato inválido",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / VALIDACION_INVALIDA",
+      "observacion": ""
+    },
+    {
+      "id": "SG-06",
+      "tecnica": "Reglas de seguridad",
+      "campo": "reportes (rango)",
+      "regla": "desde debe ser <= hasta",
+      "esperado": "Rechazo 400 RANGO_REPORTES_EXCEDIDO",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / RANGO_REPORTES_EXCEDIDO",
+      "observacion": ""
+    },
+    {
+      "id": "SG-07",
+      "tecnica": "Reglas de seguridad",
+      "campo": "reportes (rango)",
+      "regla": "Máximo 90 días",
+      "esperado": "Rechazo 400 RANGO_REPORTES_EXCEDIDO",
+      "estado": "PASA",
+      "obtenido": "HTTP 400 / RANGO_REPORTES_EXCEDIDO",
+      "observacion": ""
+    },
+    {
+      "id": "SG-08",
+      "tecnica": "Reglas de seguridad",
+      "campo": "pedido ajeno",
+      "regla": "Un cliente no puede consultar el pedido de otro",
+      "esperado": "Rechazo 404",
+      "estado": "PASA",
+      "obtenido": "HTTP 404 / RECURSO_NO_ENCONTRADO",
+      "observacion": ""
+    },
+    {
+      "id": "SG-09",
+      "tecnica": "Reglas de seguridad",
+      "campo": "administrador único",
+      "regla": "No desactivar al último administrador activo",
+      "esperado": "Rechazo 409 ULTIMO_ADMIN_ACTIVO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / ULTIMO_ADMIN_ACTIVO",
+      "observacion": ""
+    },
+    {
+      "id": "SG-10",
+      "tecnica": "Reglas de seguridad",
+      "campo": "registro.numero_documento",
+      "regla": "No se admite documento duplicado",
+      "esperado": "Rechazo 409 DOCUMENTO_DUPLICADO",
+      "estado": "PASA",
+      "obtenido": "HTTP 409 / DOCUMENTO_DUPLICADO",
+      "observacion": ""
+    }
+  ]
+}

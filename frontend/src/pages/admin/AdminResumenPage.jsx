@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { adminApi } from '../../api/client.js';
 import { AdminNav } from '../../components/AdminNav.jsx';
 import { Icono } from '../../components/Iconos.jsx';
@@ -198,6 +199,83 @@ export function AdminResumenPage({ onNotificar }) {
                 <div className="kpi-valor tabular">{formatearCOP(resumen.pendiente_por_reembolsar)}</div>
               </article>
             </div>
+
+            {(() => {
+              const al = resumen.alertas_operativas || {};
+              const itemsAlerta = [
+                al.productos_agotados > 0 && {
+                  id: 'agotados',
+                  clase: 'alerta alerta-error',
+                  icono: 'error',
+                  texto: `${al.productos_agotados} producto(s) activo(s) sin existencias (agotados).`,
+                  enlace: '/admin/productos',
+                  etiqueta: 'Revisar inventario',
+                },
+                al.productos_stock_bajo > 0 && {
+                  id: 'stock-bajo',
+                  clase: 'alerta alerta-aviso',
+                  icono: 'aviso',
+                  texto: `${al.productos_stock_bajo} producto(s) activo(s) con stock bajo (1 a 5 unidades).`,
+                  enlace: '/admin/productos',
+                  etiqueta: 'Reabastecer',
+                },
+                al.pedidos_pagados_por_enviar > 0 && {
+                  id: 'por-enviar',
+                  clase: 'alerta alerta-info',
+                  icono: 'info',
+                  texto: `${al.pedidos_pagados_por_enviar} pedido(s) pagado(s) pendiente(s) de despacho.`,
+                  enlace: '/admin/pedidos',
+                  etiqueta: 'Gestionar envíos',
+                },
+                al.reembolsos_pendientes > 0 && {
+                  id: 'reembolsos',
+                  clase: 'alerta alerta-aviso',
+                  icono: 'aviso',
+                  texto: `${al.reembolsos_pendientes} reembolso(s) pendiente(s) por confirmar.`,
+                  enlace: '/admin/pedidos',
+                  etiqueta: 'Ver reembolsos',
+                },
+                al.retractos_por_revisar > 0 && {
+                  id: 'retractos',
+                  clase: 'alerta alerta-info',
+                  icono: 'info',
+                  texto: `${al.retractos_por_revisar} solicitud(es) de retracto legal en espera de revisión.`,
+                  enlace: '/admin/retractos',
+                  etiqueta: 'Revisar retractos',
+                },
+              ].filter(Boolean);
+
+              return (
+                <section aria-label="Alertas operativas" style={{ marginBottom: '2rem' }}>
+                  <h2 style={{ marginBottom: '0.75rem' }}>Alertas operativas</h2>
+                  {itemsAlerta.length === 0 ? (
+                    <div className="alerta alerta-info" role="status">
+                      <Icono tipo="exito" size={20} />
+                      <p>Sin alertas operativas activas. El inventario, los envíos y los reembolsos están al día.</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'grid', gap: '0.65rem' }}>
+                      {itemsAlerta.map((item) => (
+                        <div
+                          key={item.id}
+                          className={item.clase}
+                          role="status"
+                          style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                            <Icono tipo={item.icono} size={20} />
+                            <p style={{ margin: 0 }}>{item.texto}</p>
+                          </div>
+                          <Link to={item.enlace} className="btn btn-borde btn-sm">
+                            {item.etiqueta}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             <section style={{ marginBottom: '2rem' }}>
               <h2 style={{ marginBottom: '0.75rem' }}>Productos más vendidos (unidades netas)</h2>

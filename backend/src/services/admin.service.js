@@ -894,6 +894,18 @@ export async function obtenerResumenReportes({ desde, hasta, id_categoria }) {
     params
   );
 
+  const alertasRes = await query(
+    `SELECT
+       (SELECT COUNT(*)::INTEGER FROM producto WHERE estado = TRUE AND existencias = 0) AS productos_agotados,
+       (SELECT COUNT(*)::INTEGER FROM producto WHERE estado = TRUE AND existencias > 0 AND existencias <= 5) AS productos_stock_bajo,
+       (
+         (SELECT COUNT(*)::INTEGER FROM pedido WHERE estado_reembolso_cancelacion = 'PENDIENTE_REEMBOLSO') +
+         (SELECT COUNT(*)::INTEGER FROM retracto WHERE estado_reembolso = 'PENDIENTE_REEMBOLSO')
+       )::INTEGER AS reembolsos_pendientes,
+       (SELECT COUNT(*)::INTEGER FROM retracto WHERE estado_retracto = 'SOLICITADO') AS retractos_por_revisar,
+       (SELECT COUNT(*)::INTEGER FROM pedido WHERE estado_pedido = 'PAGADO') AS pedidos_pagados_por_enviar`
+  );
+
   const brutoCents = toCents(brutoRes.rows[0].bruto);
   const reembCents = toCents(reembCancRes.rows[0].reemb_canc) + toCents(reembRetRes.rows[0].reemb_ret);
   const netoCents = brutoCents - reembCents;
@@ -906,6 +918,7 @@ export async function obtenerResumenReportes({ desde, hasta, id_categoria }) {
     ventas_netas: fromCents(netoCents),
     pendiente_por_reembolsar: fromCents(toCents(pendReembRes.rows[0].pendiente_reembolso)),
     productos_mas_vendidos: topRes.rows,
+    alertas_operativas: alertasRes.rows[0],
   };
 }
 
