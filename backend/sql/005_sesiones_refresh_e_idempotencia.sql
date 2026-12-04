@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS carrito_fusion_idempotencia (
   id_usuario INTEGER NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
   id_carrito INTEGER NULL REFERENCES carrito(id_carrito) ON DELETE SET NULL,
   clave_idempotencia UUID NOT NULL,
-  payload_hash VARCHAR(64) NOT NULL,
+  payload_hash VARCHAR(64) NOT NULL, -- Payload es en español la carga útil
   resultado_json JSONB NOT NULL,
   fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_carrito_fusion_usuario_clave UNIQUE (id_usuario, clave_idempotencia),
