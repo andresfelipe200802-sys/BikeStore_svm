@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closePool, pool } from '../config/db.js';
+import { closePool, query } from '../config/db.js';
 import { verificarCoberturaAnual } from '../utils/festivos.js';
 
 export async function runCheckFestivos() {
-  const status = await verificarCoberturaAnual(pool);
+  const status = await verificarCoberturaAnual({ query });
   if (status.warningNextYear) {
     console.warn(status.warningNextYear);
   }

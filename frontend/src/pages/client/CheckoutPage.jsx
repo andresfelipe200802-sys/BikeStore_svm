@@ -5,6 +5,12 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Icono } from '../../components/Iconos.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
+import {
+  DEPARTAMENTOS_CIUDADES_COLOMBIA,
+  LISTA_DEPARTAMENTOS_COLOMBIA,
+  TIPOS_VIA_COLOMBIA,
+  construirDireccionEnvio,
+} from '../../utils/colombiaGeografia.js';
 import { formatearCOP } from '../../utils/formato.js';
 
 export function CheckoutPage({ onNotificar }) {
@@ -16,7 +22,17 @@ export function CheckoutPage({ onNotificar }) {
   const navigate = useNavigate();
 
   const [carrito, setCarrito] = useState(null);
-  const [direccionEnvio, setDireccionEnvio] = useState('');
+  const [modoManual, setModoManual] = useState(false);
+  const [direccionManual, setDireccionManual] = useState('');
+  const [tipoVia, setTipoVia] = useState('Calle');
+  const [numeroPrincipal, setNumeroPrincipal] = useState('');
+  const [numeroCruce, setNumeroCruce] = useState('');
+  const [numeroPlaca, setNumeroPlaca] = useState('');
+  const [complemento, setComplemento] = useState('');
+  const [departamento, setDepartamento] = useState('Bogotá D.C.');
+  const [ciudad, setCiudad] = useState('Bogotá D.C.');
+  const [ciudadPersonalizada, setCiudadPersonalizada] = useState('');
+  const [notas, setNotas] = useState('');
   const [cargando, setCargando] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +65,36 @@ export function CheckoutPage({ onNotificar }) {
     setError('');
     setPedidoPendiente(null);
 
-    const dirLimpia = direccionEnvio.trim();
+    const dirLimpia = construirDireccionEnvio({
+      modoManual,
+      direccionManual,
+      tipoVia,
+      numeroPrincipal,
+      numeroCruce,
+      numeroPlaca,
+      complemento,
+      departamento,
+      ciudad,
+      ciudadPersonalizada,
+      notas,
+    });
+
+    if (!modoManual) {
+      if (!numeroPrincipal.trim() || !numeroCruce.trim() || !numeroPlaca.trim()) {
+        setError('Completa los tres campos de la nomenclatura (ej. Calle 86 # 866 - 323).');
+        return;
+      }
+      if (!departamento) {
+        setError('Selecciona el departamento de entrega.');
+        return;
+      }
+      const ciudadElegida = ciudad === '__OTRA__' ? ciudadPersonalizada.trim() : ciudad;
+      if (!ciudadElegida) {
+        setError('Selecciona o escribe tu ciudad o municipio de entrega.');
+        return;
+      }
+    }
+
     if (dirLimpia.length < 5) {
       setError('Ingresa una dirección de envío completa (mínimo 5 caracteres).');
       return;
@@ -172,26 +217,214 @@ export function CheckoutPage({ onNotificar }) {
             )}
 
             <form className="formulario" onSubmit={confirmarPedido} noValidate>
-              <div className="campo">
-                <label htmlFor="checkout-direccion">
-                  Dirección completa de entrega <span aria-hidden="true">*</span>
-                </label>
-                <span id="checkout-dir-ayuda" className="campo-ayuda">
-                  Incluye ciudad, barrio, nomenclatura y referencias (mínimo 5 caracteres).
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span className="campo-ayuda">
+                  {modoManual
+                    ? 'Escribe tu dirección rural, vereda o formato libre.'
+                    : 'Arma tu dirección paso a paso sin tener que redactar todo.'}
                 </span>
-                <textarea
-                  id="checkout-direccion"
-                  name="direccion_envio"
-                  className="campo-control"
-                  value={direccionEnvio}
-                  onChange={(ev) => setDireccionEnvio(ev.target.value)}
-                  autoComplete="street-address"
-                  minLength={5}
-                  maxLength={255}
-                  required
-                  aria-describedby="checkout-dir-ayuda"
-                />
+                <button
+                  type="button"
+                  className="enlace-boton"
+                  onClick={() => {
+                    setError('');
+                    setModoManual((prev) => !prev);
+                  }}
+                >
+                  {modoManual ? 'Usar asistente guiado' : '¿Dirección rural? Escribir manualmente'}
+                </button>
               </div>
+
+              {modoManual ? (
+                <div className="campo">
+                  <label htmlFor="checkout-direccion">
+                    Dirección completa de entrega <span aria-hidden="true">*</span>
+                  </label>
+                  <span id="checkout-dir-ayuda" className="campo-ayuda">
+                    Incluye municipio, vereda o barrio y referencias (mínimo 5 caracteres).
+                  </span>
+                  <textarea
+                    id="checkout-direccion"
+                    name="direccion_envio"
+                    className="campo-control"
+                    value={direccionManual}
+                    onChange={(ev) => setDireccionManual(ev.target.value)}
+                    autoComplete="street-address"
+                    minLength={5}
+                    maxLength={255}
+                    required
+                    aria-describedby="checkout-dir-ayuda"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="campo">
+                    <label htmlFor="checkout-tipo-via">
+                      Dirección de entrega <span aria-hidden="true">*</span>
+                    </label>
+                    <select
+                      id="checkout-tipo-via"
+                      className="campo-control"
+                      value={tipoVia}
+                      onChange={(ev) => setTipoVia(ev.target.value)}
+                    >
+                      {TIPOS_VIA_COLOMBIA.map((via) => (
+                        <option key={via} value={via}>
+                          {via}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="nomenclatura-fila" aria-label="Nomenclatura de vía">
+                    <input
+                      id="checkout-num-principal"
+                      type="text"
+                      className="campo-control"
+                      placeholder="Ej. 86"
+                      aria-label="Número principal de vía"
+                      value={numeroPrincipal}
+                      onChange={(ev) => setNumeroPrincipal(ev.target.value)}
+                      maxLength={12}
+                      required
+                    />
+                    <span className="nomenclatura-sep" aria-hidden="true">#</span>
+                    <input
+                      id="checkout-num-cruce"
+                      type="text"
+                      className="campo-control"
+                      placeholder="Ej. 866"
+                      aria-label="Número de cruce"
+                      value={numeroCruce}
+                      onChange={(ev) => setNumeroCruce(ev.target.value)}
+                      maxLength={12}
+                      required
+                    />
+                    <span className="nomenclatura-sep" aria-hidden="true">-</span>
+                    <input
+                      id="checkout-num-placa"
+                      type="text"
+                      className="campo-control"
+                      placeholder="Ej. 323"
+                      aria-label="Número de placa"
+                      value={numeroPlaca}
+                      onChange={(ev) => setNumeroPlaca(ev.target.value)}
+                      maxLength={12}
+                      required
+                    />
+                  </div>
+
+                  <div className="campo">
+                    <label htmlFor="checkout-complemento">Apto, torre, conjunto o barrio (opcional)</label>
+                    <input
+                      id="checkout-complemento"
+                      type="text"
+                      className="campo-control"
+                      placeholder="Ej. Apto 402, Torre B, Barrio El Poblado"
+                      value={complemento}
+                      onChange={(ev) => setComplemento(ev.target.value)}
+                      maxLength={80}
+                    />
+                  </div>
+
+                  {(() => {
+                    const vistaPrevia = construirDireccionEnvio({
+                      modoManual: false,
+                      tipoVia,
+                      numeroPrincipal,
+                      numeroCruce,
+                      numeroPlaca,
+                      complemento,
+                      departamento,
+                      ciudad,
+                      ciudadPersonalizada,
+                      notas,
+                    });
+                    if (!vistaPrevia) return null;
+                    return (
+                      <p className="direccion-preview" aria-live="polite">
+                        Entregaremos en: <strong>{vistaPrevia}</strong>
+                      </p>
+                    );
+                  })()}
+
+                  <div className="fila-dos-columnas">
+                    <div className="campo">
+                      <label htmlFor="checkout-departamento">
+                        Departamento <span aria-hidden="true">*</span>
+                      </label>
+                      <select
+                        id="checkout-departamento"
+                        className="campo-control"
+                        value={departamento}
+                        onChange={(ev) => {
+                          const dep = ev.target.value;
+                          setDepartamento(dep);
+                          const lista = DEPARTAMENTOS_CIUDADES_COLOMBIA[dep] || [];
+                          setCiudad(lista[0] || '__OTRA__');
+                          setCiudadPersonalizada('');
+                        }}
+                      >
+                        {LISTA_DEPARTAMENTOS_COLOMBIA.map((dep) => (
+                          <option key={dep} value={dep}>
+                            {dep}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="campo">
+                      <label htmlFor="checkout-ciudad">
+                        Ciudad / Municipio <span aria-hidden="true">*</span>
+                      </label>
+                      <select
+                        id="checkout-ciudad"
+                        className="campo-control"
+                        value={ciudad}
+                        onChange={(ev) => setCiudad(ev.target.value)}
+                      >
+                        {(DEPARTAMENTOS_CIUDADES_COLOMBIA[departamento] || []).map((ciu) => (
+                          <option key={ciu} value={ciu}>
+                            {ciu}
+                          </option>
+                        ))}
+                        <option value="__OTRA__">Otra ciudad o municipio...</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {ciudad === '__OTRA__' && (
+                    <div className="campo">
+                      <label htmlFor="checkout-ciudad-otra">
+                        Nombre de tu ciudad o municipio <span aria-hidden="true">*</span>
+                      </label>
+                      <input
+                        id="checkout-ciudad-otra"
+                        type="text"
+                        className="campo-control"
+                        placeholder="Ej. Villa de Leyva"
+                        value={ciudadPersonalizada}
+                        onChange={(ev) => setCiudadPersonalizada(ev.target.value)}
+                        maxLength={60}
+                        required
+                      />
+                    </div>
+                  )}
+
+                  <div className="campo">
+                    <label htmlFor="checkout-notas">Notas adicionales (opcional)</label>
+                    <input
+                      id="checkout-notas"
+                      type="text"
+                      className="campo-control"
+                      placeholder="Indicaciones de entrega, portería, color de puerta, etc."
+                      value={notas}
+                      onChange={(ev) => setNotas(ev.target.value)}
+                      maxLength={80}
+                    />
+                  </div>
+                </>
+              )}
 
               <button type="submit" className="btn btn-primario" disabled={enviando}>
                 {enviando

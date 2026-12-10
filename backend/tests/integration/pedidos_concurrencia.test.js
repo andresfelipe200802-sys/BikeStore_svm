@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { ejecutarBarridoExpiracion } from '../../src/jobs/expiracionReservas.job.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
@@ -14,7 +14,7 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
   });
 
   beforeEach(async () => {
-    await query('TRUNCATE TABLE usuario, categoria, producto, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE');
+    await resetTestTables();
     await query(`INSERT INTO categoria (nombre) VALUES ('MTB')`);
     resetRateLimiters();
     await seedInitialAdmin();
@@ -76,7 +76,7 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
     const loser = r1.status === 409 ? r1 : r2;
     assert.equal(loser.body.codigo, 'STOCK_INSUFICIENTE');
 
-    const dbProd = await query('SELECT existencias FROM producto WHERE id_producto = $1', [prodId]);
+    const dbProd = await query('SELECT existencias FROM producto WHERE id_producto = ?', [prodId]);
     assert.equal(dbProd.rows[0].existencias, 0);
   });
 
@@ -149,7 +149,7 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
     assert.equal(pReplay.body.datos.pago.numero_intento, 1);
 
     // Simular vencimiento de los 15 minutos en SQL y competir pago perezoso vs barrido del job
-    await query(`UPDATE pedido SET fecha_expiracion = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE id_pedido = $1`, [pedidoId]);
+    await query(`UPDATE pedido SET fecha_expiracion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 MINUTE) WHERE id_pedido = ?`, [pedidoId]);
 
     const [payExpiredRes, sweepCount] = await Promise.all([
       request(app)
@@ -165,7 +165,7 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
     assert.ok(sweepCount === 0 || sweepCount === 1);
 
     // Existencias deben haber vuelto exactamente a 4 (no 6 ni 2)
-    const prodAfter = await query(`SELECT existencias FROM producto WHERE id_producto = $1`, [prodId]);
+    const prodAfter = await query(`SELECT existencias FROM producto WHERE id_producto = ?`, [prodId]);
     assert.equal(prodAfter.rows[0].existencias, 4);
 
     // Volver al carrito desde pedido CANCELADO
@@ -216,7 +216,7 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
 
     // Simular reloj llegando exactamente a 00:00 (vencido sin que haya corrido el barrido de 60s)
     await query(
-      `UPDATE pedido SET fecha_expiracion = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE id_pedido = $1`,
+      `UPDATE pedido SET fecha_expiracion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 SECOND) WHERE id_pedido = ?`,
       [pedidoId]
     );
 
@@ -236,10 +236,10 @@ describe('Integración Pedidos, Concurrencia, Pagos 1:N y Expiración', () => {
     assert.ok(sweepCount === 0 || sweepCount === 1);
 
     // Stock restituido exactamente a 5 (sin doble restitución) y pedido en CANCELADO
-    const prodDb = await query(`SELECT existencias FROM producto WHERE id_producto = $1`, [prodId]);
+    const prodDb = await query(`SELECT existencias FROM producto WHERE id_producto = ?`, [prodId]);
     assert.equal(prodDb.rows[0].existencias, 5);
 
-    const pedDb = await query(`SELECT estado_pedido FROM pedido WHERE id_pedido = $1`, [pedidoId]);
+    const pedDb = await query(`SELECT estado_pedido FROM pedido WHERE id_pedido = ?`, [pedidoId]);
     assert.equal(pedDb.rows[0].estado_pedido, 'CANCELADO');
 
     // Reintento idempotente no duplica cantidades

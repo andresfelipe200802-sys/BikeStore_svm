@@ -1,4 +1,4 @@
-import { withTransaction } from '../config/db.js';
+import { inPlaceholders, parseJsonColumn, withTransaction } from '../config/db.js';
 import { AppError } from '../middlewares/error.middleware.js';
 import { fromCents, multiplyCents } from '../utils/decimal.js';
 import { requireUuidIdempotencyKey } from '../utils/idempotency.js';
@@ -6,7 +6,7 @@ import { sha256Hex } from '../utils/password.js';
 
 export async function ensureCarritoActivoLocked(client, idUsuario) {
   const found = await client.query(
-    `SELECT id_carrito FROM carrito WHERE id_usuario = $1 AND estado = 'ACTIVO' FOR UPDATE`,
+    `SELECT id_carrito FROM carrito WHERE id_usuario = ? AND estado = 'ACTIVO' FOR UPDATE`,
     [idUsuario]
   );
   if (found.rows.length > 0) {
@@ -14,17 +14,17 @@ export async function ensureCarritoActivoLocked(client, idUsuario) {
   }
 
   const inserted = await client.query(
-    `INSERT INTO carrito (id_usuario, estado) VALUES ($1, 'ACTIVO') RETURNING id_carrito`,
+    `INSERT INTO carrito (id_usuario, estado) VALUES (?, 'ACTIVO')`,
     [idUsuario]
   );
-  return inserted.rows[0].id_carrito;
+  return inserted.insertId;
 }
 
 export async function bloquearDetalleCarritoMap(client, idCarrito) {
   const existingRes = await client.query(
     `SELECT id_producto, cantidad
      FROM detalle_carrito
-     WHERE id_carrito = $1
+     WHERE id_carrito = ?
      ORDER BY id_producto ASC
      FOR UPDATE`,
     [idCarrito]
@@ -40,7 +40,7 @@ export async function leerResumenCarrito(client, idCarrito) {
      FROM detalle_carrito dc
      JOIN producto p ON p.id_producto = dc.id_producto
      JOIN categoria c ON c.id_categoria = p.id_categoria
-     WHERE dc.id_carrito = $1
+     WHERE dc.id_carrito = ?
      ORDER BY dc.id_producto ASC`,
     [idCarrito]
   );
@@ -59,7 +59,7 @@ export async function leerResumenCarrito(client, idCarrito) {
       subtotal: fromCents(subtotalCents),
       existencias: r.existencias,
       imagen_url: r.imagen_url,
-      disponible: r.producto_estado && r.categoria_estado && r.existencias > 0,
+      disponible: Boolean(r.producto_estado && r.categoria_estado && r.existencias > 0),
     };
   });
 
@@ -73,7 +73,7 @@ export async function leerResumenCarrito(client, idCarrito) {
 export async function obtenerCarrito(idUsuario) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT id_carrito FROM carrito WHERE id_usuario = $1 AND estado = 'ACTIVO'`,
+      `SELECT id_carrito FROM carrito WHERE id_usuario = ? AND estado = 'ACTIVO'`,
       [idUsuario]
     );
     if (rows.length === 0) {
@@ -85,7 +85,7 @@ export async function obtenerCarrito(idUsuario) {
 
 /**
  * Ejecuta la fusión de ítems sobre un carrito y detalle_carrito ya bloqueados,
- * adquiriendo producto ASC FOR NO KEY UPDATE OF p.
+ * adquiriendo producto ASC FOR UPDATE.
  */
 export async function aplicarFusionEnCarritoBloqueado(client, idCarrito, existingMap, incomingItems) {
   const ajustes = [];
@@ -101,10 +101,10 @@ export async function aplicarFusionEnCarritoBloqueado(client, idCarrito, existin
       `SELECT p.id_producto, p.nombre, p.precio, p.existencias, p.estado AS prod_estado, c.estado AS cat_estado
        FROM producto p
        JOIN categoria c ON c.id_categoria = p.id_categoria
-       WHERE p.id_producto = ANY($1::INTEGER[])
+       WHERE p.id_producto IN (${inPlaceholders(productIds)})
        ORDER BY p.id_producto ASC
-       FOR NO KEY UPDATE OF p`,
-      [productIds]
+       FOR UPDATE`,
+      productIds
     );
     const prodMap = new Map(prodRes.rows.map((p) => [p.id_producto, p]));
 
@@ -143,15 +143,14 @@ export async function aplicarFusionEnCarritoBloqueado(client, idCarrito, existin
 
       await client.query(
         `INSERT INTO detalle_carrito (id_carrito, id_producto, cantidad, precio_unidad)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (id_carrito, id_producto)
-         DO UPDATE SET cantidad = EXCLUDED.cantidad, precio_unidad = EXCLUDED.precio_unidad`,
+         VALUES (?, ?, ?, ?) AS nueva
+         ON DUPLICATE KEY UPDATE cantidad = nueva.cantidad, precio_unidad = nueva.precio_unidad`,
         [idCarrito, idProd, finalQty, prod.precio]
       );
     }
 
     await client.query(
-      `UPDATE carrito SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`,
+      `UPDATE carrito SET fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`,
       [idCarrito]
     );
   }
@@ -177,7 +176,7 @@ export async function fusionarCarrito(idUsuario, payload, idempotencyKey) {
 
   return withTransaction(async (client) => {
     const userLock = await client.query(
-      `SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`,
+      `SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`,
       [idUsuario]
     );
     if (userLock.rows.length === 0) {
@@ -188,7 +187,7 @@ export async function fusionarCarrito(idUsuario, payload, idempotencyKey) {
     const idemRes = await client.query(
       `SELECT id_fusion, payload_hash, resultado_json
        FROM carrito_fusion_idempotencia
-       WHERE id_usuario = $1 AND clave_idempotencia = $2
+       WHERE id_usuario = ? AND clave_idempotencia = ?
        FOR UPDATE`,
       [idUsuario, normalizedKey]
     );
@@ -198,7 +197,7 @@ export async function fusionarCarrito(idUsuario, payload, idempotencyKey) {
       if (prev.payload_hash !== payloadHash) {
         throw new AppError(409, 'IDEMPOTENCY_CONFLICT', 'La clave de idempotencia fue reutilizada con datos distintos.');
       }
-      return { ...prev.resultado_json, replayed: true };
+      return { ...parseJsonColumn(prev.resultado_json), replayed: true };
     }
 
     const idCarrito = await ensureCarritoActivoLocked(client, idUsuario);
@@ -208,7 +207,7 @@ export async function fusionarCarrito(idUsuario, payload, idempotencyKey) {
     await client.query(
       `INSERT INTO carrito_fusion_idempotencia (
          id_usuario, id_carrito, clave_idempotencia, payload_hash, resultado_json
-       ) VALUES ($1, $2, $3, $4, $5::jsonb)`,
+       ) VALUES (?, ?, ?, ?, ?)`,
       [idUsuario, idCarrito, normalizedKey, payloadHash, JSON.stringify(resultado)]
     );
 
@@ -218,12 +217,12 @@ export async function fusionarCarrito(idUsuario, payload, idempotencyKey) {
 
 export async function agregarItemCarrito(idUsuario, { id_producto, cantidad }) {
   return withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
     const idCarrito = await ensureCarritoActivoLocked(client, idUsuario);
     const currRes = await client.query(
       `SELECT cantidad
        FROM detalle_carrito
-       WHERE id_carrito = $1 AND id_producto = $2
+       WHERE id_carrito = ? AND id_producto = ?
        FOR UPDATE`,
       [idCarrito, id_producto]
     );
@@ -232,8 +231,8 @@ export async function agregarItemCarrito(idUsuario, { id_producto, cantidad }) {
       `SELECT p.id_producto, p.precio, p.existencias, p.estado AS prod_estado, c.estado AS cat_estado
        FROM producto p
        JOIN categoria c ON c.id_categoria = p.id_categoria
-       WHERE p.id_producto = $1
-       FOR NO KEY UPDATE OF p`,
+       WHERE p.id_producto = ?
+       FOR UPDATE`,
       [id_producto]
     );
 
@@ -254,25 +253,24 @@ export async function agregarItemCarrito(idUsuario, { id_producto, cantidad }) {
 
     await client.query(
       `INSERT INTO detalle_carrito (id_carrito, id_producto, cantidad, precio_unidad)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (id_carrito, id_producto)
-       DO UPDATE SET cantidad = EXCLUDED.cantidad, precio_unidad = EXCLUDED.precio_unidad`,
+       VALUES (?, ?, ?, ?) AS nueva
+       ON DUPLICATE KEY UPDATE cantidad = nueva.cantidad, precio_unidad = nueva.precio_unidad`,
       [idCarrito, id_producto, nuevaCantidad, prod.precio]
     );
 
-    await client.query(`UPDATE carrito SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`, [idCarrito]);
+    await client.query(`UPDATE carrito SET fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`, [idCarrito]);
     return leerResumenCarrito(client, idCarrito);
   });
 }
 
 export async function actualizarCantidadItem(idUsuario, idProducto, { cantidad }) {
   return withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
     const idCarrito = await ensureCarritoActivoLocked(client, idUsuario);
     await client.query(
       `SELECT id_detalle_carrito
        FROM detalle_carrito
-       WHERE id_carrito = $1 AND id_producto = $2
+       WHERE id_carrito = ? AND id_producto = ?
        FOR UPDATE`,
       [idCarrito, idProducto]
     );
@@ -280,8 +278,8 @@ export async function actualizarCantidadItem(idUsuario, idProducto, { cantidad }
       `SELECT p.precio, p.existencias, p.estado AS prod_estado, c.estado AS cat_estado
        FROM producto p
        JOIN categoria c ON c.id_categoria = p.id_categoria
-       WHERE p.id_producto = $1
-       FOR NO KEY UPDATE OF p`,
+       WHERE p.id_producto = ?
+       FOR UPDATE`,
       [idProducto]
     );
 
@@ -299,31 +297,31 @@ export async function actualizarCantidadItem(idUsuario, idProducto, { cantidad }
 
     const upd = await client.query(
       `UPDATE detalle_carrito
-       SET cantidad = $3, precio_unidad = $4
-       WHERE id_carrito = $1 AND id_producto = $2`,
-      [idCarrito, idProducto, cantidad, prod.precio]
+       SET cantidad = ?, precio_unidad = ?
+       WHERE id_carrito = ? AND id_producto = ?`,
+      [cantidad, prod.precio, idCarrito, idProducto]
     );
     if (upd.rowCount === 0) {
       throw new AppError(404, 'RECURSO_NO_ENCONTRADO', 'El producto no se encuentra en tu carrito.');
     }
 
-    await client.query(`UPDATE carrito SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`, [idCarrito]);
+    await client.query(`UPDATE carrito SET fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`, [idCarrito]);
     return leerResumenCarrito(client, idCarrito);
   });
 }
 
 export async function eliminarItemCarrito(idUsuario, idProducto) {
   return withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
     const idCarrito = await ensureCarritoActivoLocked(client, idUsuario);
     const del = await client.query(
-      `DELETE FROM detalle_carrito WHERE id_carrito = $1 AND id_producto = $2`,
+      `DELETE FROM detalle_carrito WHERE id_carrito = ? AND id_producto = ?`,
       [idCarrito, idProducto]
     );
     if (del.rowCount === 0) {
       throw new AppError(404, 'RECURSO_NO_ENCONTRADO', 'El producto no se encuentra en tu carrito.');
     }
-    await client.query(`UPDATE carrito SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`, [idCarrito]);
+    await client.query(`UPDATE carrito SET fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`, [idCarrito]);
     return leerResumenCarrito(client, idCarrito);
   });
 }

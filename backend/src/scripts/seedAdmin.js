@@ -42,7 +42,7 @@ export async function seedInitialAdmin(sourceEnv = process.env) {
 
   return withTransaction(async (client) => {
     const existing = await client.query(
-      `SELECT id_usuario FROM usuario WHERE LOWER(correo) = LOWER($1) OR (tipo_documento = $2 AND numero_documento = $3)`,
+      `SELECT id_usuario FROM usuario WHERE LOWER(correo) = LOWER(?) OR (tipo_documento = ? AND numero_documento = ?)`,
       [email, docTipo, docNum]
     );
     if (existing.rows.length > 0) {
@@ -56,16 +56,14 @@ export async function seedInitialAdmin(sourceEnv = process.env) {
 
     const userRes = await client.query(
       `INSERT INTO usuario (tipo_documento, numero_documento, nombre, primer_apellido, telefono, correo, contrasena_hash, estado_usuario)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVO')
-       RETURNING id_usuario`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVO')`,
       [docTipo, docNum, nombre, primerApellido, telefono, email, passwordHash]
     );
 
-    const userId = userRes.rows[0].id_usuario;
+    const userId = userRes.insertId;
     await client.query(
-      `INSERT INTO usuario_rol (id_usuario, id_rol, asignado_por)
-       VALUES ($1, $2, NULL)
-       ON CONFLICT (id_usuario) DO NOTHING`,
+      `INSERT IGNORE INTO usuario_rol (id_usuario, id_rol, asignado_por)
+       VALUES (?, ?, NULL)`,
       [userId, rolRes.rows[0].id_rol]
     );
 

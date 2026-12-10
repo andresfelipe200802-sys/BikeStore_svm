@@ -30,6 +30,7 @@ export function CarritoPage({ onNotificar }) {
     esAdmin,
     cargandoSesion,
     setCantidadCarrito,
+    sincronizarItemsCarrito,
     consumirCarritoReciente,
   } = useAuth();
   const location = useLocation();
@@ -63,7 +64,7 @@ export function CarritoPage({ onNotificar }) {
         const lista = datos?.items || [];
         setItems(lista);
         setTotal(datos?.total || '0.00');
-        setCantidadCarrito(lista.reduce((acc, it) => acc + Number(it.cantidad || 0), 0));
+        sincronizarItemsCarrito(lista);
       } catch (err) {
         setError(err?.mensaje || 'No pudimos obtener tu carrito.');
       } finally {
@@ -77,7 +78,7 @@ export function CarritoPage({ onNotificar }) {
     if (carritoLocal.items.length === 0) {
       setItems([]);
       setTotal('0.00');
-      setCantidadCarrito(0);
+      sincronizarItemsCarrito([]);
       setCargando(false);
       return;
     }
@@ -128,9 +129,9 @@ export function CarritoPage({ onNotificar }) {
 
     setItems(hidratados);
     setTotal(String(totalNum));
-    setCantidadCarrito(contarUnidadesVisitante(leerCarritoVisitante()));
+    sincronizarItemsCarrito(leerCarritoVisitante().items);
     setCargando(false);
-  }, [cargandoSesion, estaAutenticado, esCliente, esAdmin, setCantidadCarrito, consumirCarritoReciente]);
+  }, [cargandoSesion, estaAutenticado, esCliente, esAdmin, sincronizarItemsCarrito, consumirCarritoReciente]);
 
   useEffect(() => {
     cargarCarrito();
@@ -147,7 +148,7 @@ export function CarritoPage({ onNotificar }) {
         const lista = resp?.datos?.items || [];
         setItems(lista);
         setTotal(resp?.datos?.total || '0.00');
-        setCantidadCarrito(lista.reduce((acc, it) => acc + Number(it.cantidad || 0), 0));
+        sincronizarItemsCarrito(lista);
       } catch (err) {
         onNotificar?.('error', err?.mensaje || 'No fue posible actualizar la cantidad.');
       } finally {
@@ -159,7 +160,7 @@ export function CarritoPage({ onNotificar }) {
     const carritoActualizado = actualizarCantidadVisitante(item.id_producto, nuevaCantidad, {
       maxExistencias: item.existencias,
     });
-    setCantidadCarrito(contarUnidadesVisitante(carritoActualizado));
+    sincronizarItemsCarrito(carritoActualizado.items);
     setOcupadoId(null);
     await cargarCarrito();
   };
@@ -174,7 +175,7 @@ export function CarritoPage({ onNotificar }) {
         const lista = resp?.datos?.items || [];
         setItems(lista);
         setTotal(resp?.datos?.total || '0.00');
-        setCantidadCarrito(lista.reduce((acc, it) => acc + Number(it.cantidad || 0), 0));
+        sincronizarItemsCarrito(lista);
         onNotificar?.('info', 'Producto retirado del carrito.');
       } catch (err) {
         onNotificar?.('error', err?.mensaje || 'No pudimos eliminar el artículo.');
@@ -185,7 +186,7 @@ export function CarritoPage({ onNotificar }) {
     }
 
     const carritoActualizado = eliminarItemVisitante(idProducto);
-    setCantidadCarrito(contarUnidadesVisitante(carritoActualizado));
+    sincronizarItemsCarrito(carritoActualizado.items);
     setOcupadoId(null);
     onNotificar?.('info', 'Producto retirado del carrito.');
     await cargarCarrito();

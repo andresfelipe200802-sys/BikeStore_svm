@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
 import { seedInitialAdmin } from '../../src/scripts/seedAdmin.js';
@@ -15,9 +15,7 @@ describe('Integración Endurecimiento de Seguridad (F-01, F-02, F-06 y revocaci�
   });
 
   beforeEach(async () => {
-    await query(
-      'TRUNCATE TABLE usuario, categoria, producto, token_recuperacion, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE'
-    );
+    await resetTestTables();
     await query(`INSERT INTO categoria (nombre) VALUES ('Montaña')`);
     resetRateLimiters();
     clearTestOutbox();
@@ -312,7 +310,7 @@ describe('Integración Endurecimiento de Seguridad (F-01, F-02, F-06 y revocaci�
     // Inactivar usuario también invalida tokens de recuperación pendientes
     await query(
       `INSERT INTO token_recuperacion (id_usuario, token_hash, fecha_expiracion)
-       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '30 minutes')`,
+       VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 30 MINUTE))`,
       [clientId, sha256Hex('reset-pendiente-inactivacion')]
     );
     const inact = await request(app)
@@ -322,7 +320,7 @@ describe('Integración Endurecimiento de Seguridad (F-01, F-02, F-06 y revocaci�
     assert.equal(inact.status, 200);
 
     const pendingTok = await query(
-      `SELECT COUNT(*)::INTEGER AS sin_usar FROM token_recuperacion WHERE id_usuario = $1 AND fecha_uso IS NULL`,
+      `SELECT CAST(COUNT(*) AS SIGNED) AS sin_usar FROM token_recuperacion WHERE id_usuario = ? AND fecha_uso IS NULL`,
       [clientId]
     );
     assert.equal(pendingTok.rows[0].sin_usar, 0);

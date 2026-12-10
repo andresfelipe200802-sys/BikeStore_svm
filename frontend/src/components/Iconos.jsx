@@ -67,6 +67,27 @@ export function Icono({ tipo, size = 18 }) {
           <path d="m18 6-12 12M6 6l12 12" />
         </svg>
       );
+    case 'mas':
+      return (
+        <svg {...props}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    case 'menos':
+      return (
+        <svg {...props}>
+          <path d="M5 12h14" />
+        </svg>
+      );
+    case 'basura':
+      return (
+        <svg {...props}>
+          <path d="M3 6h18" />
+          <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+          <path d="M10 11v6M14 11v6" />
+        </svg>
+      );
     case 'pausa':
       return (
         <svg {...props}>

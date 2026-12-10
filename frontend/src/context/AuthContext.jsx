@@ -19,8 +19,22 @@ import {
   VISITOR_CART_KEY,
   construirPayloadFusion,
   contarUnidadesVisitante,
+  leerCarritoVisitante,
   limpiarCarritoVisitante,
 } from '../utils/visitorCart.js';
+
+function construirMapaCantidades(items) {
+  const mapa = {};
+  if (!Array.isArray(items)) return mapa;
+  for (const it of items) {
+    const id = Number(it?.id_producto);
+    const cant = Math.max(0, Math.trunc(Number(it?.cantidad) || 0));
+    if (Number.isInteger(id) && id > 0 && cant > 0) {
+      mapa[id] = cant;
+    }
+  }
+  return mapa;
+}
 
 export const PENDING_FUSION_KEY = 'bikestore_pending_fusion_key_v1';
 
@@ -96,6 +110,9 @@ export function AuthProvider({ children, onAvisoSesion }) {
   const [usuario, setUsuario] = useState(null);
   const [cargandoSesion, setCargandoSesion] = useState(tieneRefreshPrevio);
   const [cantidadCarrito, setCantidadCarrito] = useState(() => contarUnidadesVisitante());
+  const [cantidadesCarrito, setCantidadesCarrito] = useState(() =>
+    construirMapaCantidades(leerCarritoVisitante().items)
+  );
 
   const tokenRef = useRef(token);
   tokenRef.current = token;
@@ -110,6 +127,17 @@ export function AuthProvider({ children, onAvisoSesion }) {
   const actualizarCantidadCarrito = useCallback((valor) => {
     carritoRecienteRef.current = null;
     setCantidadCarrito(valor);
+    if (!tokenRef.current) {
+      setCantidadesCarrito(construirMapaCantidades(leerCarritoVisitante().items));
+    }
+  }, []);
+
+  const sincronizarItemsCarrito = useCallback((items) => {
+    carritoRecienteRef.current = null;
+    const mapa = construirMapaCantidades(items);
+    const total = Object.values(mapa).reduce((acc, c) => acc + c, 0);
+    setCantidadesCarrito(mapa);
+    setCantidadCarrito(total);
   }, []);
 
   const consumirCarritoReciente = useCallback(() => {
@@ -133,7 +161,9 @@ export function AuthProvider({ children, onAvisoSesion }) {
       if (difundir) {
         coordinadorRef.current?.difundirSesionCerrada(motivo);
       }
-      setCantidadCarrito(contarUnidadesVisitante());
+      const carritoVisitante = leerCarritoVisitante();
+      setCantidadCarrito(contarUnidadesVisitante(carritoVisitante));
+      setCantidadesCarrito(construirMapaCantidades(carritoVisitante.items));
     },
     []
   );
@@ -164,12 +194,15 @@ export function AuthProvider({ children, onAvisoSesion }) {
       const rol = rolOverride !== undefined ? rolOverride : usuarioRef.current?.rol;
       if (!jwt) {
         carritoRecienteRef.current = null;
-        setCantidadCarrito(contarUnidadesVisitante());
+        const carritoVisitante = leerCarritoVisitante();
+        setCantidadCarrito(contarUnidadesVisitante(carritoVisitante));
+        setCantidadesCarrito(construirMapaCantidades(carritoVisitante.items));
         return null;
       }
       if (rol !== 'CLIENTE') {
         carritoRecienteRef.current = null;
         setCantidadCarrito(0);
+        setCantidadesCarrito({});
         return null;
       }
       if (carritoEnVueloRef.current) {
@@ -183,6 +216,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
           if (datos) {
             carritoRecienteRef.current = { datos, at: Date.now() };
           }
+          setCantidadesCarrito(construirMapaCantidades(items));
           setCantidadCarrito(items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0));
           return datos;
         } catch {
@@ -313,6 +347,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
           await sincronizarContadorCarrito(datos.token, 'CLIENTE');
         } else {
           setCantidadCarrito(0);
+          setCantidadesCarrito({});
         }
       } catch {
         if (!cancelado) {
@@ -333,7 +368,9 @@ export function AuthProvider({ children, onAvisoSesion }) {
   useEffect(() => {
     const onStorage = (ev) => {
       if (ev.key === VISITOR_CART_KEY && !tokenRef.current) {
-        setCantidadCarrito(contarUnidadesVisitante());
+        const carritoVisitante = leerCarritoVisitante();
+        setCantidadCarrito(contarUnidadesVisitante(carritoVisitante));
+        setCantidadesCarrito(construirMapaCantidades(carritoVisitante.items));
       }
     };
     window.addEventListener('storage', onStorage);
@@ -351,6 +388,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
 
       let ajustesFusion = [];
       let cantidadFinal = 0;
+      let mapaFinal = {};
       let seFusiono = false;
 
       if (nuevoUsuario?.rol === 'CLIENTE') {
@@ -369,6 +407,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
             carritoRecienteRef.current = { datos: fusionResp.datos, at: Date.now() };
           }
           const itemsFinales = fusionResp?.datos?.items || [];
+          mapaFinal = construirMapaCantidades(itemsFinales);
           cantidadFinal = itemsFinales.reduce((acc, it) => acc + Number(it.cantidad || 0), 0);
         } else {
           limpiarClaveFusionPendiente();
@@ -379,6 +418,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
 
       if (nuevoUsuario?.rol === 'CLIENTE') {
         if (seFusiono) {
+          setCantidadesCarrito(mapaFinal);
           setCantidadCarrito(cantidadFinal);
         } else {
           await sincronizarContadorCarrito(nuevoToken, 'CLIENTE');
@@ -386,6 +426,7 @@ export function AuthProvider({ children, onAvisoSesion }) {
       } else {
         // Un ADMIN no invoca /api/carrito/fusionar (evita 403 ROL_NO_AUTORIZADO)
         setCantidadCarrito(0);
+        setCantidadesCarrito({});
       }
 
       return { usuario: nuevoUsuario, ajustesFusion };
@@ -467,7 +508,9 @@ export function AuthProvider({ children, onAvisoSesion }) {
       esAdmin: usuario?.rol === 'ADMIN',
       cargandoSesion,
       cantidadCarrito,
+      cantidadesCarrito,
       setCantidadCarrito: actualizarCantidadCarrito,
+      sincronizarItemsCarrito,
       sincronizarContadorCarrito,
       consumirCarritoReciente,
       iniciarSesion,
@@ -482,7 +525,9 @@ export function AuthProvider({ children, onAvisoSesion }) {
       usuario,
       cargandoSesion,
       cantidadCarrito,
+      cantidadesCarrito,
       actualizarCantidadCarrito,
+      sincronizarItemsCarrito,
       sincronizarContadorCarrito,
       consumirCarritoReciente,
       iniciarSesion,

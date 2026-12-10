@@ -1,6 +1,7 @@
--- BikeStore v1 — Festivos oficiales de Colombia 2025–2035 (Ley 51 de 1983)
+-- BikeStore_svm — Festivos oficiales de Colombia 2025–2035 (Ley 51 de 1983)
+-- INSERT IGNORE permite re-ejecutar esta migración sin duplicar festivos existentes.
 
-INSERT INTO festivo_colombia (fecha, anio, nombre) VALUES
+INSERT IGNORE INTO festivo_colombia (fecha, anio, nombre) VALUES
   ('2025-01-01', 2025, 'Año Nuevo'),
   ('2025-01-06', 2025, 'Día de los Reyes Magos'),
   ('2025-03-24', 2025, 'Día de San José'),
@@ -197,5 +198,4 @@ INSERT INTO festivo_colombia (fecha, anio, nombre) VALUES
   ('2035-11-05', 2035, 'Todos los Santos'),
   ('2035-11-12', 2035, 'Independencia de Cartagena'),
   ('2035-12-08', 2035, 'Inmaculada Concepción'),
-  ('2035-12-25', 2035, 'Navidad')
-ON CONFLICT (fecha) DO NOTHING;
+  ('2035-12-25', 2035, 'Navidad');

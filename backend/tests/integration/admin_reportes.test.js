@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
 import { seedInitialAdmin } from '../../src/scripts/seedAdmin.js';
@@ -14,7 +14,7 @@ describe('Integración Admin Categorías, Cancelación/Reembolso y Reportes Neto
   });
 
   beforeEach(async () => {
-    await query('TRUNCATE TABLE usuario, categoria, producto, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE');
+    await resetTestTables();
     await query(`INSERT INTO categoria (nombre) VALUES ('Ruta'), ('Accesorios')`);
     resetRateLimiters();
     await seedInitialAdmin();
@@ -165,7 +165,7 @@ describe('Integración Admin Categorías, Cancelación/Reembolso y Reportes Neto
     assert.equal(confReemb.status, 200);
     assert.equal(confReemb.body.datos.estado_reembolso_cancelacion, 'REEMBOLSADO');
 
-    const pg1 = await query(`SELECT estado_pago FROM pago WHERE id_pedido = $1`, [idPed1]);
+    const pg1 = await query(`SELECT estado_pago FROM pago WHERE id_pedido = ?`, [idPed1]);
     assert.equal(pg1.rows[0].estado_pago, 'REEMBOLSADO');
 
     // Ahora ventas_netas = 150000 - 100000 = 50000
@@ -186,6 +186,8 @@ describe('Integración Admin Categorías, Cancelación/Reembolso y Reportes Neto
     assert.equal(repCat2.status, 200);
     assert.equal(repCat2.body.datos.length, 1);
     assert.equal(repCat2.body.datos[0].monto_neto, '50000.00');
+    assert.match(String(repCat2.body.datos[0].fecha_pago_bogota), /-05:00$/);
+    assert.equal(toBogotaDateParts(new Date(repCat2.body.datos[0].fecha_pago_bogota)).isoDate, todayBog);
 
     // Rango > 90 días rechazado con 400 RANGO_REPORTES_EXCEDIDO
     const badRange = await request(app)
@@ -249,5 +251,8 @@ describe('Integración Admin Categorías, Cancelación/Reembolso y Reportes Neto
     assert.equal(detRes.body.datos.pagos[1].estado_pago, 'APROBADO');
     assert.equal('clave_idempotencia' in detRes.body.datos.pagos[0], false);
     assert.equal('payload_hash' in detRes.body.datos.pagos[0], false);
+    assert.equal('usuario_pendiente_unico' in detRes.body.datos, false);
+    assert.equal('clave_idempotencia_carrito' in detRes.body.datos, false);
+    assert.equal('resultado_devolucion_carrito' in detRes.body.datos, false);
   });
 });

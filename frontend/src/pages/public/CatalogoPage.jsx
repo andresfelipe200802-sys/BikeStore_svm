@@ -8,7 +8,11 @@ import { ProductCard } from '../../components/ProductCard.jsx';
 import { VitrinaCatalogo } from '../../components/VitrinaCatalogo.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
-import { agregarProductoAlCarrito } from '../../utils/carritoHelper.js';
+import {
+  actualizarCantidadProductoEnCarrito,
+  agregarProductoAlCarrito,
+  eliminarProductoDelCarrito,
+} from '../../utils/carritoHelper.js';
 
 function coincideRangoPrecio(precioRaw, rango) {
   if (!rango) return true;
@@ -25,7 +29,13 @@ export function CatalogoPage({ onNotificar }) {
       'Catálogo BikeStore de bicicletas, cascos, repuestos y equipamiento con precios transparentes en pesos colombianos (COP).',
   });
   const [searchParams, setSearchParams] = useSearchParams();
-  const { estaAutenticado, esAdmin, setCantidadCarrito } = useAuth();
+  const {
+    estaAutenticado,
+    esAdmin,
+    cantidadesCarrito,
+    setCantidadCarrito,
+    sincronizarItemsCarrito,
+  } = useAuth();
 
   const idCategoriaUrl = searchParams.get('id_categoria') || '';
   const qUrl = searchParams.get('q') || '';
@@ -162,6 +172,7 @@ export function CatalogoPage({ onNotificar }) {
       estaAutenticado,
       esAdmin,
       setCantidadCarrito,
+      sincronizarItemsCarrito,
       notificar: onNotificar,
     });
     if (!ok) {
@@ -169,6 +180,32 @@ export function CatalogoPage({ onNotificar }) {
     }
     return ok;
   };
+
+  const manejarCambiarCantidad = async (producto, nuevaCantidad) => {
+    const ok = await actualizarCantidadProductoEnCarrito({
+      producto,
+      nuevaCantidad,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
+    if (!ok) {
+      setRecargaTick((t) => t + 1);
+    }
+    return ok;
+  };
+
+  const manejarEliminar = async (producto) =>
+    eliminarProductoDelCarrito({
+      producto,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
 
   const hayFiltrosActivos = Boolean(
     idCategoriaUrl || qUrl || ordenUrl || rangoPrecio || soloDisponibles
@@ -298,6 +335,9 @@ export function CatalogoPage({ onNotificar }) {
             <VitrinaCatalogo
               productos={productosFiltrados}
               onAgregar={manejarAgregar}
+              cantidadesCarrito={cantidadesCarrito}
+              onCambiarCantidad={manejarCambiarCantidad}
+              onEliminar={manejarEliminar}
               comparadosIds={comparadosIds}
               onToggleComparar={manejarToggleComparar}
             />
@@ -318,6 +358,9 @@ export function CatalogoPage({ onNotificar }) {
                   key={prod.id_producto}
                   producto={prod}
                   onAgregar={manejarAgregar}
+                  cantidadEnCarrito={Number(cantidadesCarrito?.[prod.id_producto] || 0)}
+                  onCambiarCantidad={manejarCambiarCantidad}
+                  onEliminar={manejarEliminar}
                   comparado={comparadosIds.includes(prod.id_producto)}
                   onToggleComparar={manejarToggleComparar}
                 />

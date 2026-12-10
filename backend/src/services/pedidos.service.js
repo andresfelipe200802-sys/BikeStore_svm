@@ -1,4 +1,4 @@
-import { query, withTransaction } from '../config/db.js';
+import { inPlaceholders, parseJsonColumn, query, withTransaction } from '../config/db.js';
 import { expirarPedidoSiVencido } from '../jobs/expiracionReservas.job.js';
 import { AppError } from '../middlewares/error.middleware.js';
 import { fromCents, multiplyCents, toCents } from '../utils/decimal.js';
@@ -14,17 +14,17 @@ import {
 
 async function expirarPendienteVencidoPreTx(idUsuario) {
   await withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
     const pendRes = await client.query(
-      `SELECT id_pedido, fecha_expiracion, (fecha_expiracion <= CURRENT_TIMESTAMP) AS vencido_db
+      `SELECT id_pedido, fecha_expiracion, (fecha_expiracion <= UTC_TIMESTAMP(6)) AS vencido_db
        FROM pedido
-       WHERE id_usuario = $1 AND estado_pedido = 'PENDIENTE'
+       WHERE id_usuario = ? AND estado_pedido = 'PENDIENTE'
        FOR UPDATE`,
       [idUsuario]
     );
     if (pendRes.rows.length > 0) {
       const pend = pendRes.rows[0];
-      if (pend.vencido_db || new Date(pend.fecha_expiracion).getTime() <= Date.now()) {
+      if (Boolean(pend.vencido_db) || new Date(pend.fecha_expiracion).getTime() <= Date.now()) {
         await expirarPedidoSiVencido(client, pend.id_pedido);
       }
     }
@@ -38,11 +38,11 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
   let outcome;
   for (let pass = 0; pass < 2; pass += 1) {
     outcome = await withTransaction(async (client) => {
-      await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+      await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
 
       // 1. Bloquear carrito ACTIVO del cliente y su detalle
       const cartRes = await client.query(
-        `SELECT id_carrito FROM carrito WHERE id_usuario = $1 AND estado = 'ACTIVO' FOR UPDATE`,
+        `SELECT id_carrito FROM carrito WHERE id_usuario = ? AND estado = 'ACTIVO' FOR UPDATE`,
         [idUsuario]
       );
       if (cartRes.rows.length === 0) {
@@ -53,7 +53,7 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
       const itemsRes = await client.query(
         `SELECT id_detalle_carrito, id_producto, cantidad, precio_unidad
          FROM detalle_carrito
-         WHERE id_carrito = $1
+         WHERE id_carrito = ?
          ORDER BY id_producto ASC
          FOR UPDATE`,
         [idCarrito]
@@ -64,15 +64,15 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
 
       // 2. Verificar que no haya pedido PENDIENTE vigente (si venció en el instante previo, reintentar pre-tx)
       const pendRes = await client.query(
-        `SELECT id_pedido, fecha_expiracion, (fecha_expiracion <= CURRENT_TIMESTAMP) AS vencido_db
+        `SELECT id_pedido, fecha_expiracion, (fecha_expiracion <= UTC_TIMESTAMP(6)) AS vencido_db
          FROM pedido
-         WHERE id_usuario = $1 AND estado_pedido = 'PENDIENTE'
+         WHERE id_usuario = ? AND estado_pedido = 'PENDIENTE'
          FOR UPDATE`,
         [idUsuario]
       );
       if (pendRes.rows.length > 0) {
         const pend = pendRes.rows[0];
-        if (pend.vencido_db || new Date(pend.fecha_expiracion).getTime() <= Date.now()) {
+        if (Boolean(pend.vencido_db) || new Date(pend.fecha_expiracion).getTime() <= Date.now()) {
           return { needsPreExpire: true };
         }
         throw new AppError(
@@ -84,16 +84,16 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
 
       // 2b. Limitar bucles de reserva/cancelación sin pago para proteger disponibilidad de inventario
       const cancelLoopRes = await client.query(
-        `SELECT COUNT(*)::INTEGER AS cancelados_recientes
+        `SELECT CAST(COUNT(*) AS SIGNED) AS cancelados_recientes
          FROM pedido
-         WHERE id_usuario = $1
+         WHERE id_usuario = ?
            AND estado_pedido = 'CANCELADO'
-           AND cancelado_por = $1
+           AND cancelado_por = ?
            AND estado_reembolso_cancelacion = 'NO_APLICA'
-           AND fecha_cancelacion >= CURRENT_TIMESTAMP - INTERVAL '15 minutes'`,
-        [idUsuario]
+           AND fecha_cancelacion >= DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 15 MINUTE)`,
+        [idUsuario, idUsuario]
       );
-      if (cancelLoopRes.rows[0].cancelados_recientes >= 5) {
+      if (Number(cancelLoopRes.rows[0].cancelados_recientes) >= 5) {
         throw new AppError(
           429,
           'RATE_LIMIT_EXCEDIDO',
@@ -101,16 +101,16 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
         );
       }
 
-      // 3. Bloquear productos en orden ascendente por id_producto (jerarquía fija, FOR NO KEY UPDATE OF p)
+      // 3. Bloquear productos en orden ascendente por id_producto (jerarquía fija, FOR UPDATE)
       const productIds = itemsRes.rows.map((i) => i.id_producto);
       const prodRes = await client.query(
         `SELECT p.id_producto, p.nombre, p.precio, p.existencias, p.estado AS prod_estado, c.estado AS cat_estado
          FROM producto p
          JOIN categoria c ON c.id_categoria = p.id_categoria
-         WHERE p.id_producto = ANY($1::INTEGER[])
+         WHERE p.id_producto IN (${inPlaceholders(productIds)})
          ORDER BY p.id_producto ASC
-         FOR NO KEY UPDATE OF p`,
-        [productIds]
+         FOR UPDATE`,
+        productIds
       );
       const prodMap = new Map(prodRes.rows.map((p) => [p.id_producto, p]));
 
@@ -128,14 +128,14 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
         if (toCents(item.precio_unidad) !== toCents(prod.precio)) {
           priceChanged = true;
           await client.query(
-            `UPDATE detalle_carrito SET precio_unidad = $2 WHERE id_detalle_carrito = $1`,
-            [item.id_detalle_carrito, prod.precio]
+            `UPDATE detalle_carrito SET precio_unidad = ? WHERE id_detalle_carrito = ?`,
+            [prod.precio, item.id_detalle_carrito]
           );
         }
       }
 
       if (priceChanged) {
-        await client.query(`UPDATE carrito SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`, [idCarrito]);
+        await client.query(`UPDATE carrito SET fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`, [idCarrito]);
         const carritoActualizado = await leerResumenCarrito(client, idCarrito);
         return { priceUpdated: true, carrito: carritoActualizado };
       }
@@ -156,33 +156,45 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
       // 5. Descontar inventario en orden ascendente y crear pedido + detalle
       for (const item of itemsRes.rows) {
         await client.query(
-          `UPDATE producto SET existencias = existencias - $2 WHERE id_producto = $1`,
-          [item.id_producto, item.cantidad]
+          `UPDATE producto SET existencias = existencias - ? WHERE id_producto = ?`,
+          [item.cantidad, item.id_producto]
         );
       }
 
       const pedIns = await client.query(
         `INSERT INTO pedido (id_usuario, direccion_envio, total, estado_pedido, fecha_expiracion)
-         VALUES ($1, $2, $3, 'PENDIENTE', CURRENT_TIMESTAMP + INTERVAL '15 minutes')
-         RETURNING id_pedido, id_usuario, direccion_envio, total, estado_pedido, fecha_pedido, fecha_expiracion`,
+         VALUES (?, ?, ?, 'PENDIENTE', DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 MINUTE))`,
         [idUsuario, direccion_envio.trim(), fromCents(totalCents)]
       );
-      const pedido = pedIns.rows[0];
+      const idPedidoNuevo = pedIns.insertId;
+
+      const pedSelect = await client.query(
+        `SELECT id_pedido, id_usuario, direccion_envio, total, estado_pedido, fecha_pedido, fecha_expiracion
+         FROM pedido
+         WHERE id_pedido = ?`,
+        [idPedidoNuevo]
+      );
+      const pedido = pedSelect.rows[0];
 
       const detalles = [];
       for (const item of itemsRes.rows) {
         const prod = prodMap.get(item.id_producto);
         const detIns = await client.query(
           `INSERT INTO detalle_pedido (id_pedido, id_producto, cantidad, precio_unitario)
-           VALUES ($1, $2, $3, $4)
-           RETURNING id_detalle_pedido, id_producto, cantidad, precio_unitario`,
+           VALUES (?, ?, ?, ?)`,
           [pedido.id_pedido, item.id_producto, item.cantidad, prod.precio]
         );
-        detalles.push({ ...detIns.rows[0], nombre: prod.nombre });
+        const detSelect = await client.query(
+          `SELECT id_detalle_pedido, id_producto, cantidad, precio_unitario
+           FROM detalle_pedido
+           WHERE id_detalle_pedido = ?`,
+          [detIns.insertId]
+        );
+        detalles.push({ ...detSelect.rows[0], nombre: prod.nombre });
       }
 
       await client.query(
-        `UPDATE carrito SET estado = 'CONVERTIDO', fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_carrito = $1`,
+        `UPDATE carrito SET estado = 'CONVERTIDO', fecha_actualizacion = UTC_TIMESTAMP(6) WHERE id_carrito = ?`,
         [idCarrito]
       );
 
@@ -213,17 +225,20 @@ export async function crearPedidoDesdeCarrito(idUsuario, { direccion_envio }) {
 }
 
 export async function listarPedidosCliente(idUsuario, { page, limit }) {
-  const countRes = await query(`SELECT COUNT(*)::INTEGER AS total FROM pedido WHERE id_usuario = $1`, [idUsuario]);
-  const total = countRes.rows[0].total;
+  const countRes = await query(
+    `SELECT CAST(COUNT(*) AS SIGNED) AS total FROM pedido WHERE id_usuario = ?`,
+    [idUsuario]
+  );
+  const total = Number(countRes.rows[0].total);
   const offset = (page - 1) * limit;
 
   const { rows } = await query(
     `SELECT id_pedido, direccion_envio, total, estado_pedido, fecha_pedido, fecha_expiracion,
             fecha_envio, fecha_entrega, fecha_cancelacion, estado_reembolso_cancelacion
      FROM pedido
-     WHERE id_usuario = $1
+     WHERE id_usuario = ?
      ORDER BY fecha_pedido DESC, id_pedido DESC
-     LIMIT $2 OFFSET $3`,
+     LIMIT ? OFFSET ?`,
     [idUsuario, limit, offset]
   );
 
@@ -240,7 +255,7 @@ export async function obtenerDetallePedidoCliente(idUsuario, idPedido) {
             estado_reembolso_cancelacion, datos_reembolso_cancelacion,
             fecha_limite_reembolso_cancelacion, fecha_reembolso_cancelacion
      FROM pedido
-     WHERE id_pedido = $1 AND id_usuario = $2`,
+     WHERE id_pedido = ? AND id_usuario = ?`,
     [idPedido, idUsuario]
   );
   if (pedRes.rows.length === 0) {
@@ -251,7 +266,7 @@ export async function obtenerDetallePedidoCliente(idUsuario, idPedido) {
     `SELECT dp.id_detalle_pedido, dp.id_producto, p.nombre, p.imagen_url, dp.cantidad, dp.precio_unitario
      FROM detalle_pedido dp
      JOIN producto p ON p.id_producto = dp.id_producto
-     WHERE dp.id_pedido = $1
+     WHERE dp.id_pedido = ?
      ORDER BY dp.id_detalle_pedido ASC`,
     [idPedido]
   );
@@ -259,7 +274,7 @@ export async function obtenerDetallePedidoCliente(idUsuario, idPedido) {
   const pagosRes = await query(
     `SELECT id_pago, metodo_pago, referencia_simulada, numero_intento, monto, estado_pago, motivo_resultado, fecha_pago
      FROM pago
-     WHERE id_pedido = $1
+     WHERE id_pedido = ?
      ORDER BY numero_intento ASC`,
     [idPedido]
   );
@@ -267,7 +282,7 @@ export async function obtenerDetallePedidoCliente(idUsuario, idPedido) {
   const retractosRes = await query(
     `SELECT id_retracto, tipo_retracto, estado_retracto, estado_reembolso, monto_reembolso, fecha_solicitud
      FROM retracto
-     WHERE id_pedido = $1
+     WHERE id_pedido = ?
      ORDER BY fecha_solicitud DESC`,
     [idPedido]
   );
@@ -285,12 +300,12 @@ export async function ejecutarPagoSimulado(idUsuario, idPedido, payload, idempot
   const payloadHash = sha256Hex(JSON.stringify({ metodo_pago: payload.metodo_pago, referencia_simulada: refNorm }));
 
   const result = await withTransaction(async (client) => {
-    // 1. Bloquear pedido primero (evita condición de carrera 23505 en Idempotency-Key)
+    // 1. Bloquear pedido primero (evita condición de carrera en Idempotency-Key)
     const pedRes = await client.query(
       `SELECT id_pedido, id_usuario, total, estado_pedido, fecha_expiracion,
-              (fecha_expiracion <= CURRENT_TIMESTAMP) AS vencido_db
+              (fecha_expiracion <= UTC_TIMESTAMP(6)) AS vencido_db
        FROM pedido
-       WHERE id_pedido = $1 AND id_usuario = $2
+       WHERE id_pedido = ? AND id_usuario = ?
        FOR UPDATE`,
       [idPedido, idUsuario]
     );
@@ -304,7 +319,7 @@ export async function ejecutarPagoSimulado(idUsuario, idPedido, payload, idempot
       const idemRes = await client.query(
         `SELECT id_pago, metodo_pago, referencia_simulada, numero_intento, monto, estado_pago, payload_hash, motivo_resultado, fecha_pago
          FROM pago
-         WHERE id_pedido = $1 AND clave_idempotencia = $2`,
+         WHERE id_pedido = ? AND clave_idempotencia = ?`,
         [idPedido, idempotencyKey]
       );
       if (idemRes.rows.length > 0) {
@@ -329,13 +344,13 @@ export async function ejecutarPagoSimulado(idUsuario, idPedido, payload, idempot
       throw new AppError(409, 'RESERVA_EXPIRADA', 'El pedido se encuentra cancelado o su reserva ya expiró.');
     }
 
-    if (pedido.vencido_db || new Date(pedido.fecha_expiracion).getTime() <= Date.now()) {
+    if (Boolean(pedido.vencido_db) || new Date(pedido.fecha_expiracion).getTime() <= Date.now()) {
       await expirarPedidoSiVencido(client, idPedido);
       return { expired: true };
     }
 
     const paidRes = await client.query(
-      `SELECT 1 FROM pago WHERE id_pedido = $1 AND estado_pago IN ('APROBADO', 'REEMBOLSADO')`,
+      `SELECT 1 FROM pago WHERE id_pedido = ? AND estado_pago IN ('APROBADO', 'REEMBOLSADO')`,
       [idPedido]
     );
     if (paidRes.rows.length > 0) {
@@ -350,28 +365,34 @@ export async function ejecutarPagoSimulado(idUsuario, idPedido, payload, idempot
       : 'Pago simulado rechazado (referencia terminada en 00)';
 
     const attemptRes = await client.query(
-      `SELECT COALESCE(MAX(numero_intento), 0)::INTEGER + 1 AS next_attempt FROM pago WHERE id_pedido = $1`,
+      `SELECT CAST(COALESCE(MAX(numero_intento), 0) AS SIGNED) + 1 AS next_attempt FROM pago WHERE id_pedido = ?`,
       [idPedido]
     );
-    const numeroIntento = attemptRes.rows[0].next_attempt;
+    const numeroIntento = Number(attemptRes.rows[0].next_attempt);
 
     const pagoIns = await client.query(
       `INSERT INTO pago (
          id_pedido, metodo_pago, referencia_simulada, numero_intento, monto,
          estado_pago, clave_idempotencia, payload_hash, motivo_resultado
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING id_pago, id_pedido, metodo_pago, referencia_simulada, numero_intento, monto, estado_pago, motivo_resultado, fecha_pago`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [idPedido, payload.metodo_pago, refNorm, numeroIntento, pedido.total, estadoPago, idempotencyKey, payloadHash, motivoResultado]
     );
 
+    const pagoSel = await client.query(
+      `SELECT id_pago, id_pedido, metodo_pago, referencia_simulada, numero_intento, monto, estado_pago, motivo_resultado, fecha_pago
+       FROM pago
+       WHERE id_pago = ?`,
+      [pagoIns.insertId]
+    );
+
     if (aprobado) {
-      await client.query(`UPDATE pedido SET estado_pedido = 'PAGADO' WHERE id_pedido = $1`, [idPedido]);
+      await client.query(`UPDATE pedido SET estado_pedido = 'PAGADO' WHERE id_pedido = ?`, [idPedido]);
     }
 
     return {
       replayed: false,
       expired: false,
-      pago: pagoIns.rows[0],
+      pago: pagoSel.rows[0],
       estado_pedido: aprobado ? 'PAGADO' : 'PENDIENTE',
     };
   });
@@ -399,7 +420,7 @@ export async function cancelarPedidoCliente(idUsuario, idPedido, { motivo_cancel
     const pedRes = await client.query(
       `SELECT id_pedido, id_usuario, total, estado_pedido
        FROM pedido
-       WHERE id_pedido = $1 AND id_usuario = $2
+       WHERE id_pedido = ? AND id_usuario = ?
        FOR UPDATE`,
       [idPedido, idUsuario]
     );
@@ -422,44 +443,52 @@ export async function cancelarPedidoCliente(idUsuario, idPedido, { motivo_cancel
     }
 
     const detRes = await client.query(
-      `SELECT id_producto, cantidad FROM detalle_pedido WHERE id_pedido = $1 ORDER BY id_producto ASC FOR UPDATE`,
+      `SELECT id_producto, cantidad FROM detalle_pedido WHERE id_pedido = ? ORDER BY id_producto ASC FOR UPDATE`,
       [idPedido]
     );
     const prodIds = detRes.rows.map((d) => d.id_producto);
     if (prodIds.length > 0) {
       await client.query(
-        `SELECT id_producto FROM producto WHERE id_producto = ANY($1::INTEGER[]) ORDER BY id_producto ASC FOR NO KEY UPDATE`,
-        [prodIds]
+        `SELECT id_producto FROM producto WHERE id_producto IN (${inPlaceholders(prodIds)}) ORDER BY id_producto ASC FOR UPDATE`,
+        prodIds
       );
       for (const item of detRes.rows) {
-        await client.query(`UPDATE producto SET existencias = existencias + $2 WHERE id_producto = $1`, [
-          item.id_producto,
+        await client.query(`UPDATE producto SET existencias = existencias + ? WHERE id_producto = ?`, [
           item.cantidad,
+          item.id_producto,
         ]);
       }
     }
 
-    const upd = await client.query(
+    const estadoReemb = wasPaid ? 'PENDIENTE_REEMBOLSO' : 'NO_APLICA';
+    await client.query(
       `UPDATE pedido
        SET estado_pedido = 'CANCELADO',
-           fecha_cancelacion = CURRENT_TIMESTAMP,
-           motivo_cancelacion = $2,
-           cancelado_por = $3,
-           estado_reembolso_cancelacion = $4::varchar,
-           datos_reembolso_cancelacion = $5,
-           fecha_limite_reembolso_cancelacion = CASE WHEN $4::varchar = 'PENDIENTE_REEMBOLSO' THEN CURRENT_TIMESTAMP + INTERVAL '15 days' ELSE NULL END
-       WHERE id_pedido = $1
-       RETURNING id_pedido, estado_pedido, fecha_cancelacion, motivo_cancelacion, estado_reembolso_cancelacion, fecha_limite_reembolso_cancelacion`,
+           fecha_cancelacion = UTC_TIMESTAMP(6),
+           motivo_cancelacion = ?,
+           cancelado_por = ?,
+           estado_reembolso_cancelacion = ?,
+           datos_reembolso_cancelacion = ?,
+           fecha_limite_reembolso_cancelacion = CASE WHEN ? = 'PENDIENTE_REEMBOLSO' THEN DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 DAY) ELSE NULL END
+       WHERE id_pedido = ?`,
       [
-        idPedido,
         motivo_cancelacion ? motivo_cancelacion.trim() : null,
         idUsuario,
-        wasPaid ? 'PENDIENTE_REEMBOLSO' : 'NO_APLICA',
+        estadoReemb,
         wasPaid ? datos_reembolso.trim() : null,
+        estadoReemb,
+        idPedido,
       ]
     );
 
-    return upd.rows[0];
+    const updSel = await client.query(
+      `SELECT id_pedido, estado_pedido, fecha_cancelacion, motivo_cancelacion, estado_reembolso_cancelacion, fecha_limite_reembolso_cancelacion
+       FROM pedido
+       WHERE id_pedido = ?`,
+      [idPedido]
+    );
+
+    return updSel.rows[0];
   });
 }
 
@@ -469,15 +498,15 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
   // Fase A (tx1): usuario FOR UPDATE -> pedido FOR UPDATE
   // Valida existencia, conflictos de clave, replay exacto sin tocar carrito, o expiración perezosa con COMMIT.
   const phaseA = await withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
 
     const pedRes = await client.query(
       `SELECT id_pedido, estado_pedido, fecha_expiracion, fecha_cancelacion,
               clave_idempotencia_carrito, resultado_devolucion_carrito,
-              (fecha_expiracion <= CURRENT_TIMESTAMP) AS vencido_db
+              (fecha_expiracion <= UTC_TIMESTAMP(6)) AS vencido_db
        FROM pedido
-       WHERE id_usuario = $1
-         AND (id_pedido = $2 OR clave_idempotencia_carrito = $3)
+       WHERE id_usuario = ?
+         AND (id_pedido = ? OR clave_idempotencia_carrito = ?)
        ORDER BY id_pedido ASC
        FOR UPDATE`,
       [idUsuario, idPedido, normalizedKey]
@@ -501,7 +530,7 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
     if (target.clave_idempotencia_carrito === normalizedKey) {
       return {
         action: 'REPLAY',
-        resultado: { ...target.resultado_devolucion_carrito, replayed: true },
+        resultado: { ...parseJsonColumn(target.resultado_devolucion_carrito), replayed: true },
       };
     }
     if (target.clave_idempotencia_carrito !== null) {
@@ -516,7 +545,7 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
     let estadoActual = target.estado_pedido;
     if (
       estadoActual === 'PENDIENTE' &&
-      (target.vencido_db || new Date(target.fecha_expiracion).getTime() <= Date.now())
+      (Boolean(target.vencido_db) || new Date(target.fecha_expiracion).getTime() <= Date.now())
     ) {
       const expiro = await expirarPedidoSiVencido(client, idPedido);
       if (expiro) {
@@ -543,9 +572,9 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
     throw new AppError(phaseA.status, phaseA.codigo, phaseA.mensaje);
   }
 
-  // Fase B (tx2): usuario -> carrito -> detalle_carrito ASC -> pedido -> detalle_pedido ASC -> producto ASC FOR NO KEY UPDATE OF p
+  // Fase B (tx2): usuario -> carrito -> detalle_carrito ASC -> pedido -> detalle_pedido ASC -> producto ASC FOR UPDATE
   return withTransaction(async (client) => {
-    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = $1 FOR UPDATE`, [idUsuario]);
+    await client.query(`SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE`, [idUsuario]);
     const idCarrito = await ensureCarritoActivoLocked(client, idUsuario);
     const existingMap = await bloquearDetalleCarritoMap(client, idCarrito);
 
@@ -553,8 +582,8 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
       `SELECT id_pedido, estado_pedido, fecha_cancelacion,
               clave_idempotencia_carrito, resultado_devolucion_carrito
        FROM pedido
-       WHERE id_usuario = $1
-         AND (id_pedido = $2 OR clave_idempotencia_carrito = $3)
+       WHERE id_usuario = ?
+         AND (id_pedido = ? OR clave_idempotencia_carrito = ?)
        ORDER BY id_pedido ASC
        FOR UPDATE`,
       [idUsuario, idPedido, normalizedKey]
@@ -571,7 +600,7 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
       throw new AppError(409, 'IDEMPOTENCY_CONFLICT', 'La clave de idempotencia fue usada para otro pedido.');
     }
     if (target.clave_idempotencia_carrito === normalizedKey) {
-      return { ...target.resultado_devolucion_carrito, replayed: true };
+      return { ...parseJsonColumn(target.resultado_devolucion_carrito), replayed: true };
     }
     if (target.clave_idempotencia_carrito !== null) {
       throw new AppError(409, 'TRANSICION_ESTADO_INVALIDA', 'Este pedido ya fue devuelto al carrito anteriormente.');
@@ -583,7 +612,7 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
     const detRes = await client.query(
       `SELECT id_producto, cantidad
        FROM detalle_pedido
-       WHERE id_pedido = $1
+       WHERE id_pedido = ?
        ORDER BY id_producto ASC
        FOR UPDATE`,
       [idPedido]
@@ -593,11 +622,11 @@ export async function volverPedidoAlCarrito(idUsuario, idPedido, idempotencyKey)
 
     await client.query(
       `UPDATE pedido
-       SET clave_idempotencia_carrito = $2,
-           fecha_devolucion_carrito = CURRENT_TIMESTAMP,
-           resultado_devolucion_carrito = $3::jsonb
-       WHERE id_pedido = $1`,
-      [idPedido, normalizedKey, JSON.stringify(resultado)]
+       SET clave_idempotencia_carrito = ?,
+           fecha_devolucion_carrito = UTC_TIMESTAMP(6),
+           resultado_devolucion_carrito = ?
+       WHERE id_pedido = ?`,
+      [normalizedKey, JSON.stringify(resultado), idPedido]
     );
 
     return { ...resultado, replayed: false };

@@ -10,7 +10,7 @@ export async function obtenerPerfil(idUsuario) {
      FROM usuario u
      JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
      JOIN rol r ON r.id_rol = ur.id_rol
-     WHERE u.id_usuario = $1`,
+     WHERE u.id_usuario = ?`,
     [idUsuario]
   );
 
@@ -21,26 +21,33 @@ export async function obtenerPerfil(idUsuario) {
 }
 
 export async function actualizarPerfil(idUsuario, datos) {
-  const { rows } = await query(
+  const upd = await query(
     `UPDATE usuario
-     SET nombre = $2,
-         primer_apellido = $3,
-         segundo_apellido = $4,
-         telefono = $5
-     WHERE id_usuario = $1
-     RETURNING id_usuario, tipo_documento, numero_documento, nombre, primer_apellido, segundo_apellido, telefono, correo, estado_usuario, fecha_registro`,
+     SET nombre = ?,
+         primer_apellido = ?,
+         segundo_apellido = ?,
+         telefono = ?
+     WHERE id_usuario = ?`,
     [
-      idUsuario,
       datos.nombre.trim(),
       datos.primer_apellido.trim(),
       datos.segundo_apellido ? datos.segundo_apellido.trim() : null,
       datos.telefono.trim(),
+      idUsuario,
     ]
   );
 
-  if (rows.length === 0) {
+  if (upd.rowCount === 0) {
     throw new AppError(404, 'RECURSO_NO_ENCONTRADO', 'Usuario no encontrado.');
   }
+
+  const { rows } = await query(
+    `SELECT id_usuario, tipo_documento, numero_documento, nombre, primer_apellido,
+            segundo_apellido, telefono, correo, estado_usuario, fecha_registro
+     FROM usuario
+     WHERE id_usuario = ?`,
+    [idUsuario]
+  );
   return rows[0];
 }
 
@@ -49,7 +56,7 @@ export async function cambiarContrasena(idUsuario, { contrasena_actual, nueva_co
 
   await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT contrasena_hash FROM usuario WHERE id_usuario = $1 FOR UPDATE`,
+      `SELECT contrasena_hash FROM usuario WHERE id_usuario = ? FOR UPDATE`,
       [idUsuario]
     );
     if (rows.length === 0) {
@@ -65,10 +72,10 @@ export async function cambiarContrasena(idUsuario, { contrasena_actual, nueva_co
 
     await client.query(
       `UPDATE usuario
-       SET contrasena_hash = $2,
+       SET contrasena_hash = ?,
            token_version = token_version + 1
-       WHERE id_usuario = $1`,
-      [idUsuario, nuevoHash]
+       WHERE id_usuario = ?`,
+      [nuevoHash, idUsuario]
     );
   });
 

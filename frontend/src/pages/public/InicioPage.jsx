@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { catalogoApi } from '../../api/client.js';
-import { Icono, IlustracionBicicletaFallback } from '../../components/Iconos.jsx';
+import { Icono } from '../../components/Iconos.jsx';
 import { ProductCard } from '../../components/ProductCard.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
-import { agregarProductoAlCarrito } from '../../utils/carritoHelper.js';
-import { formatearCOP } from '../../utils/formato.js';
+import {
+  actualizarCantidadProductoEnCarrito,
+  agregarProductoAlCarrito,
+  eliminarProductoDelCarrito,
+} from '../../utils/carritoHelper.js';
 
 const BENEFICIOS_MARCA = [
   {
@@ -36,14 +39,18 @@ export function InicioPage({ onNotificar }) {
     descripcion:
       'Explora bicicletas de ruta, montaña, movilidad urbana, cascos y accesorios con inventario disponible en tiempo real en BikeStore Colombia.',
   });
-  const { estaAutenticado, esAdmin, setCantidadCarrito } = useAuth();
+  const {
+    estaAutenticado,
+    esAdmin,
+    cantidadesCarrito,
+    setCantidadCarrito,
+    sincronizarItemsCarrito,
+  } = useAuth();
 
   const [categorias, setCategorias] = useState([]);
   const [productos, setProductos] = useState([]);
-  const [destacado, setDestacado] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
-  const [errorFotoDestacado, setErrorFotoDestacado] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,15 +58,13 @@ export function InicioPage({ onNotificar }) {
 
     (async () => {
       try {
-        const [catResp, prodResp, destResp] = await Promise.all([
+        const [catResp, prodResp] = await Promise.all([
           catalogoApi.categorias({ signal: controller.signal }),
           catalogoApi.productos({ limit: 4 }, { signal: controller.signal }),
-          catalogoApi.destacado({ signal: controller.signal }).catch(() => ({ datos: null })),
         ]);
         if (!activo) return;
         setCategorias(catResp?.datos || []);
         setProductos(prodResp?.datos || []);
-        setDestacado(destResp?.datos || null);
         setErrorCarga('');
       } catch (err) {
         if (!activo || err?.name === 'AbortError') return;
@@ -82,6 +87,28 @@ export function InicioPage({ onNotificar }) {
       estaAutenticado,
       esAdmin,
       setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
+
+  const manejarCambiarCantidad = (producto, nuevaCantidad) =>
+    actualizarCantidadProductoEnCarrito({
+      producto,
+      nuevaCantidad,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
+
+  const manejarEliminar = (producto) =>
+    eliminarProductoDelCarrito({
+      producto,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
       notificar: onNotificar,
     });
 
@@ -150,80 +177,6 @@ export function InicioPage({ onNotificar }) {
               </li>
             </ul>
           </div>
-
-          <aside className="hero-presentacion" aria-label="Resumen operativo BikeStore">
-            <div className="hero-presentacion-cabecera">
-              <span className="hero-emblema">
-                <Icono tipo="bicicleta" size={40} />
-              </span>
-              <div>
-                <p className="hero-presentacion-titulo">BikeStore Colombia</p>
-                <p className="hero-presentacion-subtitulo">
-                  Ruta, montaña, movilidad urbana y protección certificada
-                </p>
-              </div>
-            </div>
-
-            <dl className="hero-metricas">
-              <div>
-                <dt>Inventario</dt>
-                <dd>Tiempo real</dd>
-              </div>
-              <div>
-                <dt>Reserva</dt>
-                <dd>15 minutos</dd>
-              </div>
-              <div>
-                <dt>Retracto legal</dt>
-                <dd>5 días hábiles</dd>
-              </div>
-            </dl>
-
-            {destacado ? (
-              <div className="hero-destacado">
-                <div className="hero-destacado-info">
-                  <span className="hero-destacado-etiqueta">
-                    <Icono tipo="estrella" size={12} />
-                    <span>Destacado · {destacado.categoria_nombre || 'Catálogo'}</span>
-                  </span>
-                  <strong className="hero-destacado-nombre">{destacado.nombre}</strong>
-                  <span className="hero-destacado-precio tabular">
-                    {formatearCOP(destacado.precio)}
-                  </span>
-                  <Link
-                    className="btn btn-contorno btn-pequeno hero-destacado-cta"
-                    to={`/producto/${destacado.id_producto}`}
-                  >
-                    <span>Ver producto</span>
-                    <Icono tipo="flecha" size={15} />
-                  </Link>
-                </div>
-
-                <div className="hero-destacado-media">
-                  {destacado.imagen_url && !errorFotoDestacado ? (
-                    <img
-                      src={destacado.imagen_url}
-                      alt={destacado.nombre}
-                      onError={() => setErrorFotoDestacado(true)}
-                    />
-                  ) : (
-                    <div className="tarjeta-sin-imagen" aria-hidden="true">
-                      <IlustracionBicicletaFallback size={68} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <Link className="hero-destacado" to="/catalogo">
-                <div className="hero-destacado-info">
-                  <span className="hero-destacado-etiqueta">Catálogo en línea</span>
-                  <strong className="hero-destacado-nombre">
-                    Ver bicicletas y equipamiento disponibles
-                  </strong>
-                </div>
-              </Link>
-            )}
-          </aside>
         </div>
       </section>
 
@@ -301,6 +254,9 @@ export function InicioPage({ onNotificar }) {
                   producto={prod}
                   priority={idx === 0}
                   onAgregar={manejarAgregar}
+                  cantidadEnCarrito={Number(cantidadesCarrito?.[prod.id_producto] || 0)}
+                  onCambiarCantidad={manejarCambiarCantidad}
+                  onEliminar={manejarEliminar}
                 />
               ))}
             </div>

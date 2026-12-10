@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { catalogoApi } from '../../api/client.js';
+import { ControlCantidadCarrito } from '../../components/ControlCantidadCarrito.jsx';
 import { Icono, IlustracionBicicletaFallback } from '../../components/Iconos.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTituloPagina } from '../../hooks/useTituloPagina.js';
-import { agregarProductoAlCarrito } from '../../utils/carritoHelper.js';
+import {
+  actualizarCantidadProductoEnCarrito,
+  agregarProductoAlCarrito,
+  eliminarProductoDelCarrito,
+} from '../../utils/carritoHelper.js';
 import { formatearCOP } from '../../utils/formato.js';
+import { claseEncuadreImagen } from '../../utils/imagenesHover.js';
 
 export function ProductoDetallePage({ onNotificar }) {
   const { id } = useParams();
-  const { estaAutenticado, esAdmin, setCantidadCarrito } = useAuth();
+  const {
+    estaAutenticado,
+    esAdmin,
+    cantidadesCarrito,
+    setCantidadCarrito,
+    sincronizarItemsCarrito,
+  } = useAuth();
 
   const [producto, setProducto] = useState(null);
   const [cantidad, setCantidad] = useState(1);
@@ -105,6 +117,7 @@ export function ProductoDetallePage({ onNotificar }) {
 
   const existencias = Number(producto.existencias ?? 0);
   const estaAgotado = Boolean(producto.agotado) || existencias <= 0;
+  const cantidadEnCarrito = Number(cantidadesCarrito?.[producto.id_producto] || 0);
 
   const manejarAgregar = async (ev) => {
     ev.preventDefault();
@@ -116,6 +129,36 @@ export function ProductoDetallePage({ onNotificar }) {
       estaAutenticado,
       esAdmin,
       setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
+    setEnviando(false);
+  };
+
+  const manejarCambiarCantidad = async (prod, nuevaCantidad) => {
+    if (enviando) return;
+    setEnviando(true);
+    await actualizarCantidadProductoEnCarrito({
+      producto: prod,
+      nuevaCantidad,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
+      notificar: onNotificar,
+    });
+    setEnviando(false);
+  };
+
+  const manejarEliminar = async (prod) => {
+    if (enviando) return;
+    setEnviando(true);
+    await eliminarProductoDelCarrito({
+      producto: prod,
+      estaAutenticado,
+      esAdmin,
+      setCantidadCarrito,
+      sincronizarItemsCarrito,
       notificar: onNotificar,
     });
     setEnviando(false);
@@ -131,6 +174,7 @@ export function ProductoDetallePage({ onNotificar }) {
         <div className="detalle-marco">
           {producto.imagen_url && !errorImg ? (
             <img
+              className={claseEncuadreImagen(producto.imagen_url)}
               src={producto.imagen_url}
               alt={producto.nombre}
               width="640"
@@ -170,7 +214,7 @@ export function ProductoDetallePage({ onNotificar }) {
           <p style={{ whiteSpace: 'pre-line', marginBottom: '1.5rem' }}>{producto.descripcion}</p>
 
           <form onSubmit={manejarAgregar}>
-            {!estaAgotado && (
+            {!estaAgotado && cantidadEnCarrito === 0 && (
               <div className="campo">
                 <label htmlFor="detalle-cantidad">Cantidad</label>
                 <span id="detalle-cantidad-ayuda" className="campo-ayuda">
@@ -192,17 +236,27 @@ export function ProductoDetallePage({ onNotificar }) {
               </div>
             )}
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <button
-                type="submit"
-                className={`btn ${estaAgotado ? 'btn-contorno' : 'btn-primario'}`}
-                disabled={estaAgotado || enviando}
-              >
-                <Icono tipo="carrito" size={18} />
-                <span>
-                  {estaAgotado ? 'Agotado' : enviando ? 'Agregando...' : 'Agregar al carrito'}
-                </span>
-              </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+              {!estaAgotado && cantidadEnCarrito > 0 ? (
+                <ControlCantidadCarrito
+                  producto={producto}
+                  cantidadEnCarrito={cantidadEnCarrito}
+                  onCambiarCantidad={manejarCambiarCantidad}
+                  onEliminar={manejarEliminar}
+                  ocupado={enviando}
+                />
+              ) : (
+                <button
+                  type="submit"
+                  className={`btn ${estaAgotado ? 'btn-contorno' : 'btn-primario'}`}
+                  disabled={estaAgotado || enviando}
+                >
+                  <Icono tipo="carrito" size={18} />
+                  <span>
+                    {estaAgotado ? 'Agotado' : enviando ? 'Agregando...' : 'Agregar al carrito'}
+                  </span>
+                </button>
+              )}
               <Link className="btn btn-contorno" to="/carrito">
                 Ir al carrito
               </Link>

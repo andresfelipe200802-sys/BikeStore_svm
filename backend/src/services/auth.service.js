@@ -20,7 +20,7 @@ export async function revocarSesionesUsuarioLocked(client, idUsuario, motivo) {
   await client.query(
     `SELECT id_sesion
      FROM sesion_refresh
-     WHERE id_usuario = $1
+     WHERE id_usuario = ?
        AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL)
      ORDER BY id_sesion ASC
      FOR UPDATE`,
@@ -29,26 +29,26 @@ export async function revocarSesionesUsuarioLocked(client, idUsuario, motivo) {
 
   await client.query(
     `UPDATE sesion_refresh
-     SET fecha_revocacion = COALESCE(fecha_revocacion, CURRENT_TIMESTAMP),
-         motivo_revocacion = CASE WHEN fecha_revocacion IS NULL THEN $2::varchar ELSE motivo_revocacion END,
+     SET motivo_revocacion = COALESCE(motivo_revocacion, ?),
+         fecha_revocacion = COALESCE(fecha_revocacion, UTC_TIMESTAMP(6)),
          reemplazo_cifrado = NULL,
          reemplazo_expira_en = NULL
-     WHERE id_usuario = $1
+     WHERE id_usuario = ?
        AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL)`,
-    [idUsuario, motivo]
+    [motivo, idUsuario]
   );
 }
 
 async function revocarFamiliaLocked(client, familiaId, motivo) {
   await client.query(
     `UPDATE sesion_refresh
-     SET fecha_revocacion = COALESCE(fecha_revocacion, CURRENT_TIMESTAMP),
-         motivo_revocacion = CASE WHEN fecha_revocacion IS NULL THEN $2::varchar ELSE motivo_revocacion END,
+     SET motivo_revocacion = COALESCE(motivo_revocacion, ?),
+         fecha_revocacion = COALESCE(fecha_revocacion, UTC_TIMESTAMP(6)),
          reemplazo_cifrado = NULL,
          reemplazo_expira_en = NULL
-     WHERE familia_id = $1
+     WHERE familia_id = ?
        AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL)`,
-    [familiaId, motivo]
+    [motivo, familiaId]
   );
 }
 
@@ -67,7 +67,7 @@ export async function registrarCliente(datos) {
 
   return withTransaction(async (client) => {
     const dupDoc = await client.query(
-      `SELECT 1 FROM usuario WHERE tipo_documento = $1 AND numero_documento = $2`,
+      `SELECT 1 FROM usuario WHERE tipo_documento = ? AND numero_documento = ?`,
       [datos.tipo_documento, numeroNorm]
     );
     if (dupDoc.rows.length > 0) {
@@ -75,7 +75,7 @@ export async function registrarCliente(datos) {
     }
 
     const dupMail = await client.query(
-      `SELECT 1 FROM usuario WHERE LOWER(correo) = LOWER($1)`,
+      `SELECT 1 FROM usuario WHERE LOWER(correo) = LOWER(?)`,
       [correoNorm]
     );
     if (dupMail.rows.length > 0) {
@@ -91,8 +91,7 @@ export async function registrarCliente(datos) {
       `INSERT INTO usuario (
          tipo_documento, numero_documento, nombre, primer_apellido,
          segundo_apellido, telefono, correo, contrasena_hash, estado_usuario
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVO')
-       RETURNING id_usuario, tipo_documento, numero_documento, nombre, primer_apellido, segundo_apellido, telefono, correo, estado_usuario, fecha_registro`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO')`,
       [
         datos.tipo_documento,
         numeroNorm,
@@ -105,14 +104,22 @@ export async function registrarCliente(datos) {
       ]
     );
 
-    const user = insUser.rows[0];
+    const newUserId = insUser.insertId;
     await client.query(
-      `INSERT INTO usuario_rol (id_usuario, id_rol, asignado_por) VALUES ($1, $2, NULL)`,
-      [user.id_usuario, rolRes.rows[0].id_rol]
+      `INSERT INTO usuario_rol (id_usuario, id_rol, asignado_por) VALUES (?, ?, NULL)`,
+      [newUserId, rolRes.rows[0].id_rol]
+    );
+
+    const userRows = await client.query(
+      `SELECT id_usuario, tipo_documento, numero_documento, nombre, primer_apellido,
+              segundo_apellido, telefono, correo, estado_usuario, fecha_registro
+       FROM usuario
+       WHERE id_usuario = ?`,
+      [newUserId]
     );
 
     return {
-      ...user,
+      ...userRows.rows[0],
       rol: 'CLIENTE',
     };
   });
@@ -126,7 +133,7 @@ export async function iniciarSesion({ correo, contrasena, ipOrigen = null, userA
      FROM usuario u
      JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
      JOIN rol r ON r.id_rol = ur.id_rol
-     WHERE LOWER(u.correo) = LOWER($1)`,
+     WHERE LOWER(u.correo) = LOWER(?)`,
     [correoNorm]
   );
   const candidate = rows[0] || null;
@@ -148,6 +155,7 @@ export async function iniciarSesion({ correo, contrasena, ipOrigen = null, userA
   const refreshToken = randomTokenHex(32);
   const tokenHash = sha256Hex(refreshToken);
   const familiaId = crypto.randomUUID();
+  const rotacionUid = crypto.randomUUID();
 
   const sessionData = await withTransaction(async (client) => {
     const userRes = await client.query(
@@ -155,8 +163,8 @@ export async function iniciarSesion({ correo, contrasena, ipOrigen = null, userA
        FROM usuario u
        JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
        JOIN rol r ON r.id_rol = ur.id_rol
-       WHERE u.id_usuario = $1
-       FOR UPDATE OF u`,
+       WHERE u.id_usuario = ?
+       FOR UPDATE`,
       [candidate.id_usuario]
     );
 
@@ -169,14 +177,13 @@ export async function iniciarSesion({ correo, contrasena, ipOrigen = null, userA
       throw new AppError(403, 'USUARIO_INACTIVO', 'Tu cuenta se encuentra inactiva. Contacta al administrador.');
     }
 
-    const insSession = await client.query(
+    await client.query(
       `INSERT INTO sesion_refresh (
-         id_usuario, token_hash, familia_id, fecha_expiracion, ip_origen, user_agent
+         rotacion_uid, id_usuario, token_hash, familia_id, fecha_expiracion, ip_origen, user_agent
        ) VALUES (
-         $1, $2, $3, CURRENT_TIMESTAMP + INTERVAL '7 days', $4, $5
-       )
-       RETURNING rotacion_uid`,
-      [user.id_usuario, tokenHash, familiaId, ipOrigen, userAgent]
+         ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 7 DAY), ?, ?
+       )`,
+      [rotacionUid, user.id_usuario, tokenHash, familiaId, ipOrigen, userAgent]
     );
 
     const token = signAccessToken({
@@ -188,7 +195,7 @@ export async function iniciarSesion({ correo, contrasena, ipOrigen = null, userA
     return {
       token,
       expires_in: getJwtExpiresInSeconds(),
-      rotacion_uid: insSession.rows[0].rotacion_uid,
+      rotacion_uid: rotacionUid,
       refreshToken,
       usuario: {
         id_usuario: user.id_usuario,
@@ -224,7 +231,7 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
     const lookupRes = await client.query(
       `SELECT id_sesion, id_usuario, familia_id
        FROM sesion_refresh
-       WHERE token_hash = $1`,
+       WHERE token_hash = ?`,
       [presentedHash]
     );
     if (lookupRes.rows.length === 0) {
@@ -245,8 +252,8 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
        FROM usuario u
        JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
        JOIN rol r ON r.id_rol = ur.id_rol
-       WHERE u.id_usuario = $1
-       FOR UPDATE OF u`,
+       WHERE u.id_usuario = ?
+       FOR UPDATE`,
       [idUsuario]
     );
     if (userRes.rows.length === 0) {
@@ -264,10 +271,10 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
       `SELECT id_sesion, rotacion_uid, id_usuario, token_hash, familia_id,
               reemplazado_por_hash, rotacion_idem_hash, reemplazo_cifrado, reemplazo_expira_en,
               fecha_creacion, fecha_expiracion, ultimo_uso_at, fecha_revocacion, motivo_revocacion,
-              (fecha_expiracion <= CURRENT_TIMESTAMP) AS sesion_expirada,
-              (reemplazo_expira_en IS NOT NULL AND CURRENT_TIMESTAMP <= reemplazo_expira_en) AS replay_vigente
+              (fecha_expiracion <= UTC_TIMESTAMP(6)) AS sesion_expirada,
+              (reemplazo_expira_en IS NOT NULL AND UTC_TIMESTAMP(6) <= reemplazo_expira_en) AS replay_vigente
        FROM sesion_refresh
-       WHERE familia_id = $1
+       WHERE familia_id = ?
        ORDER BY id_sesion ASC
        FOR UPDATE`,
       [familiaId]
@@ -303,9 +310,12 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
       rol: user.rol,
     };
 
+    const currentExpired = Boolean(currentRow.sesion_expirada);
+    const currentReplayVig = Boolean(currentRow.replay_vigente);
+
     // Caso A: token actualmente activo
     if (currentRow.fecha_revocacion === null) {
-      if (currentRow.sesion_expirada) {
+      if (currentExpired) {
         await revocarFamiliaLocked(client, familiaId, 'EXPIRACION');
         return {
           outcome: 'ERROR',
@@ -321,13 +331,14 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
         `UPDATE sesion_refresh
          SET reemplazo_cifrado = NULL,
              reemplazo_expira_en = NULL
-         WHERE familia_id = $1
+         WHERE familia_id = ?
            AND reemplazo_cifrado IS NOT NULL`,
         [familiaId]
       );
 
       const childToken = randomTokenHex(32);
       const childHash = sha256Hex(childToken);
+      const childRotacionUid = crypto.randomUUID();
       const encryptedReplay = encryptReplayToken({
         childToken,
         idUsuario: user.id_usuario,
@@ -339,25 +350,32 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
       // Revocar T1 primero para mantener el índice único parcial uq_sesion_refresh_familia_activa
       await client.query(
         `UPDATE sesion_refresh
-         SET fecha_revocacion = CURRENT_TIMESTAMP,
+         SET fecha_revocacion = UTC_TIMESTAMP(6),
              motivo_revocacion = 'ROTACION',
-             reemplazado_por_hash = $2,
-             rotacion_idem_hash = $3,
-             reemplazo_cifrado = $4,
-             reemplazo_expira_en = CURRENT_TIMESTAMP + INTERVAL '30 seconds',
-             ultimo_uso_at = CURRENT_TIMESTAMP
-         WHERE id_sesion = $1`,
-        [currentRow.id_sesion, childHash, idemHash, encryptedReplay]
+             reemplazado_por_hash = ?,
+             rotacion_idem_hash = ?,
+             reemplazo_cifrado = ?,
+             reemplazo_expira_en = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 30 SECOND),
+             ultimo_uso_at = UTC_TIMESTAMP(6)
+         WHERE id_sesion = ?`,
+        [childHash, idemHash, encryptedReplay, currentRow.id_sesion]
       );
 
-      const insChild = await client.query(
+      await client.query(
         `INSERT INTO sesion_refresh (
-           id_usuario, token_hash, familia_id, fecha_expiracion, ip_origen, user_agent
+           rotacion_uid, id_usuario, token_hash, familia_id, fecha_expiracion, ip_origen, user_agent
          ) VALUES (
-           $1, $2, $3, $4, $5, $6
-         )
-         RETURNING rotacion_uid`,
-        [user.id_usuario, childHash, currentRow.familia_id, currentRow.fecha_expiracion, ipOrigen, userAgent]
+           ?, ?, ?, ?, ?, ?, ?
+         )`,
+        [
+          childRotacionUid,
+          user.id_usuario,
+          childHash,
+          currentRow.familia_id,
+          currentRow.fecha_expiracion,
+          ipOrigen,
+          userAgent,
+        ]
       );
 
       const token = signAccessToken({
@@ -370,7 +388,7 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
         outcome: 'OK',
         replayed: false,
         refreshToken: childToken,
-        rotacion_uid: insChild.rows[0].rotacion_uid,
+        rotacion_uid: childRotacionUid,
         token,
         expires_in: getJwtExpiresInSeconds(),
         usuario: userSummary,
@@ -386,12 +404,12 @@ export async function refrescarSesion({ refreshToken, idempotencyKey, ipOrigen =
       currentRow.motivo_revocacion === 'ROTACION' &&
       currentRow.rotacion_idem_hash === idemHash &&
       currentRow.reemplazo_cifrado !== null &&
-      currentRow.replay_vigente === true &&
-      currentRow.sesion_expirada === false &&
+      currentReplayVig &&
+      !currentExpired &&
       childRow !== null &&
       childRow.fecha_revocacion === null &&
       childRow.ultimo_uso_at === null &&
-      childRow.sesion_expirada === false;
+      !Boolean(childRow.sesion_expirada);
 
     if (canReplay) {
       try {
@@ -478,8 +496,8 @@ export async function cerrarSesion({ authorization, refreshToken }) {
          FROM usuario u
          JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
          JOIN rol r ON r.id_rol = ur.id_rol
-         WHERE u.id_usuario = $1
-         FOR UPDATE OF u`,
+         WHERE u.id_usuario = ?
+         FOR UPDATE`,
         [userId]
       );
       if (userRes.rows.length === 0) {
@@ -504,7 +522,7 @@ export async function cerrarSesion({ authorization, refreshToken }) {
       }
 
       await revocarSesionesUsuarioLocked(client, userId, 'LOGOUT_GLOBAL');
-      await client.query(`UPDATE usuario SET token_version = token_version + 1 WHERE id_usuario = $1`, [userId]);
+      await client.query(`UPDATE usuario SET token_version = token_version + 1 WHERE id_usuario = ?`, [userId]);
 
       return {
         clearCookie: true,
@@ -527,7 +545,7 @@ export async function cerrarSesion({ authorization, refreshToken }) {
     const lookupRes = await client.query(
       `SELECT id_sesion, id_usuario
        FROM sesion_refresh
-       WHERE token_hash = $1`,
+       WHERE token_hash = ?`,
       [tokenHash]
     );
     if (lookupRes.rows.length === 0) {
@@ -541,7 +559,7 @@ export async function cerrarSesion({ authorization, refreshToken }) {
     const userRes = await client.query(
       `SELECT id_usuario, estado_usuario
        FROM usuario
-       WHERE id_usuario = $1
+       WHERE id_usuario = ?
        FOR UPDATE`,
       [userId]
     );
@@ -553,10 +571,10 @@ export async function cerrarSesion({ authorization, refreshToken }) {
     }
 
     const sessRes = await client.query(
-      `SELECT id_sesion, token_hash, fecha_revocacion, (fecha_expiracion <= CURRENT_TIMESTAMP) AS sesion_expirada
+      `SELECT id_sesion, token_hash, fecha_revocacion, (fecha_expiracion <= UTC_TIMESTAMP(6)) AS sesion_expirada
        FROM sesion_refresh
-       WHERE id_usuario = $1
-         AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL OR token_hash = $2)
+       WHERE id_usuario = ?
+         AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL OR token_hash = ?)
        ORDER BY id_sesion ASC
        FOR UPDATE`,
       [userId, tokenHash]
@@ -566,11 +584,11 @@ export async function cerrarSesion({ authorization, refreshToken }) {
     if (userRes.rows[0].estado_usuario !== 'ACTIVO') {
       await client.query(
         `UPDATE sesion_refresh
-         SET fecha_revocacion = COALESCE(fecha_revocacion, CURRENT_TIMESTAMP),
-             motivo_revocacion = CASE WHEN fecha_revocacion IS NULL THEN 'ADMIN_INACTIVACION' ELSE motivo_revocacion END,
+         SET motivo_revocacion = COALESCE(motivo_revocacion, 'ADMIN_INACTIVACION'),
+             fecha_revocacion = COALESCE(fecha_revocacion, UTC_TIMESTAMP(6)),
              reemplazo_cifrado = NULL,
              reemplazo_expira_en = NULL
-         WHERE id_usuario = $1
+         WHERE id_usuario = ?
            AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL)`,
         [userId]
       );
@@ -587,14 +605,14 @@ export async function cerrarSesion({ authorization, refreshToken }) {
       };
     }
 
-    if (targetRow.sesion_expirada) {
+    if (Boolean(targetRow.sesion_expirada)) {
       await client.query(
         `UPDATE sesion_refresh
-         SET fecha_revocacion = CURRENT_TIMESTAMP,
+         SET fecha_revocacion = UTC_TIMESTAMP(6),
              motivo_revocacion = 'EXPIRACION',
              reemplazo_cifrado = NULL,
              reemplazo_expira_en = NULL
-         WHERE id_sesion = $1`,
+         WHERE id_sesion = ?`,
         [targetRow.id_sesion]
       );
       return {
@@ -605,15 +623,15 @@ export async function cerrarSesion({ authorization, refreshToken }) {
 
     await client.query(
       `UPDATE sesion_refresh
-       SET fecha_revocacion = COALESCE(fecha_revocacion, CURRENT_TIMESTAMP),
-           motivo_revocacion = CASE WHEN fecha_revocacion IS NULL THEN 'LOGOUT_GLOBAL' ELSE motivo_revocacion END,
+       SET motivo_revocacion = COALESCE(motivo_revocacion, 'LOGOUT_GLOBAL'),
+           fecha_revocacion = COALESCE(fecha_revocacion, UTC_TIMESTAMP(6)),
            reemplazo_cifrado = NULL,
            reemplazo_expira_en = NULL
-       WHERE id_usuario = $1
+       WHERE id_usuario = ?
          AND (fecha_revocacion IS NULL OR reemplazo_cifrado IS NOT NULL)`,
       [userId]
     );
-    await client.query(`UPDATE usuario SET token_version = token_version + 1 WHERE id_usuario = $1`, [userId]);
+    await client.query(`UPDATE usuario SET token_version = token_version + 1 WHERE id_usuario = ?`, [userId]);
 
     return {
       clearCookie: true,
@@ -631,7 +649,7 @@ export async function solicitarRecuperacion({ correo }) {
     const { rows } = await client.query(
       `SELECT id_usuario, nombre, correo, estado_usuario
        FROM usuario
-       WHERE LOWER(correo) = LOWER($1)
+       WHERE LOWER(correo) = LOWER(?)
        FOR UPDATE`,
       [correoNorm]
     );
@@ -643,14 +661,14 @@ export async function solicitarRecuperacion({ correo }) {
     const user = rows[0];
     await client.query(
       `UPDATE token_recuperacion
-       SET fecha_uso = CURRENT_TIMESTAMP
-       WHERE id_usuario = $1 AND fecha_uso IS NULL`,
+       SET fecha_uso = UTC_TIMESTAMP(6)
+       WHERE id_usuario = ? AND fecha_uso IS NULL`,
       [user.id_usuario]
     );
 
     await client.query(
       `INSERT INTO token_recuperacion (id_usuario, token_hash, fecha_expiracion)
-       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '60 minutes')`,
+       VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 60 MINUTE))`,
       [user.id_usuario, tokenHash]
     );
 
@@ -679,7 +697,7 @@ export async function restablecerContrasena({ token, nueva_contrasena }) {
     const lookupRes = await client.query(
       `SELECT id_token, id_usuario
        FROM token_recuperacion
-       WHERE token_hash = $1`,
+       WHERE token_hash = ?`,
       [tokenHash]
     );
     if (lookupRes.rows.length === 0) {
@@ -690,7 +708,7 @@ export async function restablecerContrasena({ token, nueva_contrasena }) {
     const userRes = await client.query(
       `SELECT id_usuario, estado_usuario
        FROM usuario
-       WHERE id_usuario = $1
+       WHERE id_usuario = ?
        FOR UPDATE`,
       [idUsuario]
     );
@@ -701,7 +719,7 @@ export async function restablecerContrasena({ token, nueva_contrasena }) {
     const tokenRes = await client.query(
       `SELECT id_token, id_usuario, fecha_expiracion, fecha_uso
        FROM token_recuperacion
-       WHERE id_token = $1
+       WHERE id_token = ?
        FOR UPDATE`,
       [lookupRes.rows[0].id_token]
     );
@@ -722,16 +740,16 @@ export async function restablecerContrasena({ token, nueva_contrasena }) {
 
     await client.query(
       `UPDATE usuario
-       SET contrasena_hash = $2,
+       SET contrasena_hash = ?,
            token_version = token_version + 1
-       WHERE id_usuario = $1`,
-      [row.id_usuario, newHash]
+       WHERE id_usuario = ?`,
+      [newHash, row.id_usuario]
     );
 
     await client.query(
       `UPDATE token_recuperacion
-       SET fecha_uso = CURRENT_TIMESTAMP
-       WHERE id_token = $1`,
+       SET fecha_uso = UTC_TIMESTAMP(6)
+       WHERE id_token = ?`,
       [row.id_token]
     );
   });

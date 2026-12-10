@@ -104,4 +104,56 @@ describe('ProductCard', () => {
     );
     expect(screen.getByLabelText('Sin imagen disponible para Luz LED Trasera')).toBeTruthy();
   });
+
+  it('muestra control en línea (+ / - / quitar) cuando el producto ya está en el carrito y respeta tope de existencias', () => {
+    const onCambiarCantidad = vi.fn();
+    const onEliminar = vi.fn();
+    const producto = {
+      id_producto: 30,
+      categoria_nombre: 'Bicicletas de Ruta',
+      nombre: 'KOSSEA Pioneer SL',
+      precio: '6900000.00',
+      existencias: 2,
+      agotado: false,
+      imagen_url: 'https://cdn.example.com/kossea.jpg',
+    };
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProductCard
+          producto={producto}
+          cantidadEnCarrito={1}
+          onCambiarCantidad={onCambiarCantidad}
+          onEliminar={onEliminar}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole('button', { name: /Agregar al carrito/i })).toBeNull();
+    const btnMas = screen.getByRole('button', { name: 'Aumentar cantidad de KOSSEA Pioneer SL' });
+    const btnQuitar = screen.getByRole('button', { name: 'Quitar KOSSEA Pioneer SL del carrito' });
+
+    fireEvent.click(btnMas);
+    expect(onCambiarCantidad).toHaveBeenCalledWith(producto, 2);
+
+    fireEvent.click(btnQuitar);
+    expect(onEliminar).toHaveBeenCalledWith(producto);
+
+    // En cantidad = 2 (igual a existencias = 2): "+" queda deshabilitado y aparecen "-" y "Quitar"
+    rerender(
+      <MemoryRouter>
+        <ProductCard
+          producto={producto}
+          cantidadEnCarrito={2}
+          onCambiarCantidad={onCambiarCantidad}
+          onEliminar={onEliminar}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('button', { name: 'Aumentar cantidad de KOSSEA Pioneer SL' }).disabled).toBe(true);
+    const btnMenos = screen.getByRole('button', { name: 'Disminuir cantidad de KOSSEA Pioneer SL' });
+    fireEvent.click(btnMenos);
+    expect(onCambiarCantidad).toHaveBeenCalledWith(producto, 1);
+  });
 });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatearCOP } from '../utils/formato.js';
+import { claseEncuadreImagen } from '../utils/imagenesHover.js';
+import { ControlCantidadCarrito } from './ControlCantidadCarrito.jsx';
 import { Icono, IlustracionBicicletaFallback } from './Iconos.jsx';
 
 /**
@@ -13,6 +15,9 @@ import { Icono, IlustracionBicicletaFallback } from './Iconos.jsx';
 export function VitrinaCatalogo({
   productos,
   onAgregar,
+  cantidadesCarrito = {},
+  onCambiarCantidad,
+  onEliminar,
   comparadosIds = [],
   onToggleComparar,
 }) {
@@ -37,7 +42,9 @@ export function VitrinaCatalogo({
   const producto = productos[indiceSeguro];
   const existencias = Number(producto.existencias ?? 0);
   const estaAgotado = Boolean(producto.agotado) || existencias <= 0;
+  const cantidadEnCarrito = Number(cantidadesCarrito?.[producto.id_producto] || 0);
   const mostrarImagen = Boolean(producto.imagen_url) && !errorImagen;
+  const claseEncuadre = mostrarImagen ? claseEncuadreImagen(producto.imagen_url) : 'img-estudio-estandar';
   const enComparador = comparadosIds.includes(producto.id_producto);
 
   const seleccionarIndice = (nuevoIndice) => {
@@ -112,6 +119,7 @@ export function VitrinaCatalogo({
           <div key={producto.id_producto} className={`vitrina-media ${claseEntrada}`}>
             {mostrarImagen ? (
               <img
+                className={claseEncuadre}
                 src={producto.imagen_url}
                 alt={producto.nombre}
                 width="640"
@@ -168,15 +176,24 @@ export function VitrinaCatalogo({
           </dl>
 
           <div className="vitrina-acciones">
-            <button
-              type="button"
-              className={`btn ${estaAgotado ? 'btn-contorno' : 'btn-primario'}`}
-              disabled={estaAgotado}
-              onClick={() => onAgregar?.(producto)}
-            >
-              <Icono tipo={estaAgotado ? 'candado' : 'carrito'} size={17} />
-              <span>{estaAgotado ? 'Agotado — No disponible' : 'Agregar al carrito'}</span>
-            </button>
+            {!estaAgotado && cantidadEnCarrito > 0 && onCambiarCantidad && onEliminar ? (
+              <ControlCantidadCarrito
+                producto={producto}
+                cantidadEnCarrito={cantidadEnCarrito}
+                onCambiarCantidad={onCambiarCantidad}
+                onEliminar={onEliminar}
+              />
+            ) : (
+              <button
+                type="button"
+                className={`btn ${estaAgotado ? 'btn-contorno' : 'btn-primario'}`}
+                disabled={estaAgotado}
+                onClick={() => onAgregar?.(producto)}
+              >
+                <Icono tipo={estaAgotado ? 'candado' : 'carrito'} size={17} />
+                <span>{estaAgotado ? 'Agotado — No disponible' : 'Agregar al carrito'}</span>
+              </button>
+            )}
 
             <Link className="btn btn-contorno" to={`/producto/${producto.id_producto}`}>
               Ver ficha completa

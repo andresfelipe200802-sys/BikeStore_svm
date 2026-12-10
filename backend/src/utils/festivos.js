@@ -1,3 +1,4 @@
+import { inPlaceholders } from '../config/db.js';
 import { AppError } from '../middlewares/error.middleware.js';
 
 const BOGOTA_OFFSET_MS = -5 * 60 * 60 * 1000;
@@ -57,15 +58,16 @@ export async function verificarCoberturaAnual(dbClient, refDate = new Date()) {
   const currentYear = toBogotaDateParts(refDate).year;
   const nextYear = currentYear + 1;
 
-  const { rows } = await dbClient.query(
-    `SELECT anio, COUNT(*)::INTEGER AS total
+  const res = await dbClient.query(
+    `SELECT anio, CAST(COUNT(*) AS SIGNED) AS total
      FROM festivo_colombia
-     WHERE anio IN ($1, $2)
+     WHERE anio IN (?, ?)
      GROUP BY anio`,
     [currentYear, nextYear]
   );
+  const rows = Array.isArray(res) ? res[0] : res.rows;
 
-  const byYear = new Map(rows.map((r) => [r.anio, r.total]));
+  const byYear = new Map(rows.map((r) => [Number(r.anio), Number(r.total)]));
   const currentCount = byYear.get(currentYear) || 0;
   const nextCount = byYear.get(nextYear) || 0;
 
@@ -90,18 +92,20 @@ export async function obtenerVentanaFestivosRetracto(dbClient, fechaEntrega) {
   const years = [];
   for (let y = startYear; y <= endYear; y += 1) years.push(y);
 
-  const { rows } = await dbClient.query(
-    `SELECT TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha_iso, anio
+  const res = await dbClient.query(
+    `SELECT DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha_iso, anio
      FROM festivo_colombia
-     WHERE anio = ANY($1::INTEGER[])`,
-    [years]
+     WHERE anio IN (${inPlaceholders(years)})`,
+    years
   );
+  const rows = Array.isArray(res) ? res[0] : res.rows;
 
   const counts = new Map();
   const holidaySet = new Set();
   for (const row of rows) {
     holidaySet.add(row.fecha_iso);
-    counts.set(row.anio, (counts.get(row.anio) || 0) + 1);
+    const anio = Number(row.anio);
+    counts.set(anio, (counts.get(anio) || 0) + 1);
   }
 
   for (const y of years) {

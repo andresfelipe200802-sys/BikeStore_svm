@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { CampoContrasena } from '../../components/CampoContrasena.jsx';
+import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Icono } from '../../components/Iconos.jsx';
 import { RuedaBicicleta } from '../../components/RuedaBicicleta.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -31,6 +32,8 @@ export function RegistroPage({ onNotificar }) {
     contrasena: '',
   });
   const [errores, setErrores] = useState({});
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
+  const [modalLegal, setModalLegal] = useState(null);
   const [errorServidor, setErrorServidor] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -41,6 +44,7 @@ export function RegistroPage({ onNotificar }) {
     telefono: useRef(null),
     correo: useRef(null),
     contrasena: useRef(null),
+    acepta_terminos: useRef(null),
   };
   const redirigiendoSubmitRef = useRef(false);
 
@@ -109,6 +113,12 @@ export function RegistroPage({ onNotificar }) {
       const msg = validarCampo(campo, form);
       nuevosErrores[campo] = msg;
       if (msg && !primerInvalido) primerInvalido = campo;
+    }
+
+    if (!aceptaTerminos) {
+      nuevosErrores.acepta_terminos =
+        'Debes aceptar los Términos y condiciones y la Política de tratamiento de datos.';
+      if (!primerInvalido) primerInvalido = 'acepta_terminos';
     }
 
     setErrores(nuevosErrores);
@@ -365,6 +375,56 @@ export function RegistroPage({ onNotificar }) {
             inputRef={refs.contrasena}
           />
 
+          <div className="campo">
+            <label className="campo-legal-check" htmlFor="reg-acepta-terminos">
+              <input
+                ref={refs.acepta_terminos}
+                id="reg-acepta-terminos"
+                name="acepta_terminos"
+                type="checkbox"
+                checked={aceptaTerminos}
+                onChange={(ev) => {
+                  setAceptaTerminos(ev.target.checked);
+                  if (errores.acepta_terminos) {
+                    setErrores((prev) => ({ ...prev, acepta_terminos: '' }));
+                  }
+                }}
+                aria-invalid={errores.acepta_terminos ? 'true' : 'false'}
+                aria-describedby={errores.acepta_terminos ? 'reg-terminos-error' : undefined}
+              />
+              <span>
+                He leído y acepto los{' '}
+                <button
+                  type="button"
+                  className="enlace-boton"
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    setModalLegal('terminos');
+                  }}
+                >
+                  Términos y condiciones
+                </button>{' '}
+                y autorizo el tratamiento de mis datos personales según la{' '}
+                <button
+                  type="button"
+                  className="enlace-boton"
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    setModalLegal('datos');
+                  }}
+                >
+                  Política de tratamiento de datos
+                </button>{' '}
+                (Ley 1581 de 2012).
+              </span>
+            </label>
+            {errores.acepta_terminos && (
+              <p id="reg-terminos-error" className="campo-error">
+                Error: {errores.acepta_terminos}
+              </p>
+            )}
+          </div>
+
           <button type="submit" className="btn btn-primario btn-bloque" disabled={enviando}>
             {enviando ? 'Creando cuenta...' : 'Crear mi cuenta e ingresar'}
           </button>
@@ -374,6 +434,58 @@ export function RegistroPage({ onNotificar }) {
           ¿Ya tienes cuenta? <Link to="/ingresar">Inicia sesión aquí</Link>
         </p>
       </div>
+
+      <ConfirmDialog
+        abierto={modalLegal !== null}
+        titulo={
+          modalLegal === 'datos'
+            ? 'Política de tratamiento de datos personales'
+            : 'Términos y condiciones de BikeStore'
+        }
+        etiquetaConfirmar="Aceptar y cerrar"
+        etiquetaCancelar="Cerrar"
+        onConfirmar={() => {
+          setAceptaTerminos(true);
+          setErrores((prev) => ({ ...prev, acepta_terminos: '' }));
+          setModalLegal(null);
+        }}
+        onCancelar={() => setModalLegal(null)}
+      >
+        <div className="texto-legal-modal">
+          {modalLegal === 'datos' ? (
+            <>
+              <p>
+                En cumplimiento de la <strong>Ley 1581 de 2012</strong> y el Decreto 1377 de 2013
+                de Colombia, BikeStore recolecta y trata tus datos personales (identificación,
+                nombre, teléfono, correo electrónico y dirección de entrega) únicamente para
+                gestionar tu cuenta, procesar pedidos, coordinar entregas y tramitar garantías o
+                derechos de retracto.
+              </p>
+              <h3>Derechos del titular</h3>
+              <p>
+                Como titular puedes conocer, actualizar, rectificar o solicitar la supresión de
+                tus datos desde tu perfil o mediante nuestros canales de atención, así como revocar
+                esta autorización cuando no exista un deber legal vigente.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                Al crear una cuenta en <strong>BikeStore Colombia</strong> aceptas que las compras
+                están sujetas a disponibilidad de inventario en tiempo real. Al confirmar un pedido
+                se realiza una reserva temporal de unidades por <strong>15 minutos</strong> mientras
+                completas el pago.
+              </p>
+              <h3>Derecho de retracto legal (Ley 1480 de 2011)</h3>
+              <p>
+                Dispones de <strong>5 días hábiles</strong> a partir de la entrega del pedido para
+                solicitar el retracto legal por ítem, sujeto a verificación física de buen estado del
+                producto.
+              </p>
+            </>
+          )}
+        </div>
+      </ConfirmDialog>
     </section>
   );
 }

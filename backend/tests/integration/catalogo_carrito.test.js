@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
 import { seedInitialAdmin } from '../../src/scripts/seedAdmin.js';
@@ -13,7 +13,7 @@ describe('Integración Catálogo y Fusión de Carrito', () => {
   });
 
   beforeEach(async () => {
-    await query('TRUNCATE TABLE usuario, categoria, producto, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE');
+    await resetTestTables();
     await query(`INSERT INTO categoria (nombre, descripcion) VALUES ('Ruta', 'Bicis ruta'), ('Cascos', 'Protección')`);
     resetRateLimiters();
     await seedInitialAdmin();

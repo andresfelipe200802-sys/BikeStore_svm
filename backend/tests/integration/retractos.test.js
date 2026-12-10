@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
 import { seedInitialAdmin } from '../../src/scripts/seedAdmin.js';
@@ -13,7 +13,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
   });
 
   beforeEach(async () => {
-    await query('TRUNCATE TABLE usuario, categoria, producto, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE');
+    await resetTestTables();
     await query(`INSERT INTO categoria (nombre) VALUES ('Accesorios')`);
     resetRateLimiters();
     await seedInitialAdmin();
@@ -93,7 +93,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
 
     // Simular entrega hace 10 días calendario (ya venció ventana de 5 días hábiles)
     await query(
-      `UPDATE pedido SET fecha_entrega = CURRENT_TIMESTAMP - INTERVAL '10 days' WHERE id_pedido = $1`,
+      `UPDATE pedido SET fecha_entrega = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 10 DAY) WHERE id_pedido = ?`,
       [pedidoId]
     );
     const expiredRes = await request(app)
@@ -108,7 +108,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
     assert.equal(expiredRes.body.codigo, 'PLAZO_RETRACTO_VENCIDO');
 
     // Fecha de entrega fuera de rango cubierto (2045) responde 500 CALENDARIO_FESTIVOS_INCOMPLETO
-    await query(`UPDATE pedido SET fecha_entrega = '2045-06-01T15:00:00Z' WHERE id_pedido = $1`, [pedidoId]);
+    await query(`UPDATE pedido SET fecha_entrega = '2045-06-01 15:00:00.000000' WHERE id_pedido = ?`, [pedidoId]);
     const outRange = await request(app)
       .post(`/api/pedidos/${pedidoId}/retractos`)
       .set('Authorization', `Bearer ${clientToken}`)
@@ -125,7 +125,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
     const { adminToken, clientToken, prodId, pedidoId, detalleId } = await prepararPedidoEntregado(2, 100000);
 
     // Stock actual después de comprar 2 de 10 = 8
-    const s0 = await query(`SELECT existencias FROM producto WHERE id_producto = $1`, [prodId]);
+    const s0 = await query(`SELECT existencias FROM producto WHERE id_producto = ?`, [prodId]);
     assert.equal(s0.rows[0].existencias, 8);
 
     const solRes = await request(app)
@@ -141,7 +141,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
     const idDetRet = solRes.body.datos.detalles[0].id_detalle_retracto;
 
     // pedido.estado_pedido permanece ENTREGADO
-    const pedCheck = await query(`SELECT estado_pedido FROM pedido WHERE id_pedido = $1`, [pedidoId]);
+    const pedCheck = await query(`SELECT estado_pedido FROM pedido WHERE id_pedido = ?`, [pedidoId]);
     assert.equal(pedCheck.rows[0].estado_pedido, 'ENTREGADO');
 
     // Admin aprueba recepción legal
@@ -172,7 +172,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
     assert.equal(recRes.body.datos.detalles[0].estado_inspeccion, 'PARCIAL');
 
     // Solo reingresó 1 unidad en buen estado -> stock 9
-    const s1 = await query(`SELECT existencias FROM producto WHERE id_producto = $1`, [prodId]);
+    const s1 = await query(`SELECT existencias FROM producto WHERE id_producto = ?`, [prodId]);
     assert.equal(s1.rows[0].existencias, 9);
 
     // Admin confirma reembolso parcial (100000 de 200000)
@@ -185,7 +185,7 @@ describe('Integración Posventa RETRACTO_LEGAL (5 días hábiles e inspección p
     assert.equal(reembRes.body.datos.estado_reembolso, 'REEMBOLSADO');
 
     // pago.estado_pago debe permanecer APROBADO (no REEMBOLSADO porque no fue 100%)
-    const pgCheck = await query(`SELECT estado_pago FROM pago WHERE id_pedido = $1`, [pedidoId]);
+    const pgCheck = await query(`SELECT estado_pago FROM pago WHERE id_pedido = ?`, [pedidoId]);
     assert.equal(pgCheck.rows[0].estado_pago, 'APROBADO');
 
     // Cliente intenta re-solicitar la unidad rechazada por daño -> bloqueado con 409 CANTIDAD_RETRACTO_EXCEDIDA

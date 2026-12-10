@@ -1,47 +1,34 @@
--- BikeStore v1 — Índices únicos, parciales y de rendimiento
+-- ============================================================================
+-- BikeStore_svm — Migración 002: Índices de rendimiento para consultas frecuentes
+-- Nota: los índices únicos parciales (correo, carrito activo, pedido pendiente,
+-- pago aprobado e idempotencia) ya están definidos en 001_schema_inicial.sql
+-- mediante columnas generadas + UNIQUE KEY nativos de MySQL InnoDB.
+-- ============================================================================
 
--- Unicidad case-insensitive de correo
-CREATE UNIQUE INDEX IF NOT EXISTS ux_usuario_correo_lower
-  ON usuario (LOWER(correo));
+-- Índice para acelerar la búsqueda de códigos de recuperación vigentes por usuario
+CREATE INDEX idx_token_recuperacion_activo
+  ON token_recuperacion (id_usuario, fecha_uso);
 
--- Tokens de recuperación vigentes por usuario
-CREATE INDEX IF NOT EXISTS idx_token_recuperacion_activo
-  ON token_recuperacion (id_usuario)
-  WHERE fecha_uso IS NULL;
-
--- Único carrito activo por cliente
-CREATE UNIQUE INDEX IF NOT EXISTS ux_carrito_usuario_activo
-  ON carrito (id_usuario)
-  WHERE estado = 'ACTIVO';
-
--- Máximo un pedido pendiente por cliente
-CREATE UNIQUE INDEX IF NOT EXISTS ux_pedido_usuario_pendiente
-  ON pedido (id_usuario)
-  WHERE estado_pedido = 'PENDIENTE';
-
--- Máximo un pago aprobado o reembolsado por pedido (relación 1:N de intentos)
-CREATE UNIQUE INDEX IF NOT EXISTS ux_pago_pedido_aprobado
-  ON pago (id_pedido)
-  WHERE estado_pago IN ('APROBADO', 'REEMBOLSADO');
-
--- Idempotencia opcional en pagos por pedido
-CREATE UNIQUE INDEX IF NOT EXISTS ux_pago_pedido_idempotencia
-  ON pago (id_pedido, clave_idempotencia)
-  WHERE clave_idempotencia IS NOT NULL;
-
--- Índices de consulta para catálogo, pedidos, pagos, expiración y retractos
-CREATE INDEX IF NOT EXISTS idx_producto_catalogo
+-- Índice para acelerar filtros del catálogo público por estado, categoría y orden de precio
+CREATE INDEX idx_producto_catalogo
   ON producto (estado, id_categoria, precio);
 
-CREATE INDEX IF NOT EXISTS idx_pedido_usuario_fecha
+-- Índice para acelerar el listado de "Mis pedidos" ordenado del más reciente al más antiguo
+CREATE INDEX idx_pedido_usuario_fecha
   ON pedido (id_usuario, fecha_pedido DESC);
 
-CREATE INDEX IF NOT EXISTS idx_pedido_pendiente_expiracion
-  ON pedido (fecha_expiracion)
-  WHERE estado_pedido = 'PENDIENTE';
+-- Índice para que el proceso automático de expiración encuentre pedidos PENDIENTE vencidos rápidamente
+CREATE INDEX idx_pedido_pendiente_expiracion
+  ON pedido (estado_pedido, fecha_expiracion);
 
-CREATE INDEX IF NOT EXISTS idx_pago_fecha
+-- Índice para los reportes de ventas netas filtrados por rango de fechas de pago
+CREATE INDEX idx_pago_fecha
   ON pago (fecha_pago);
 
-CREATE INDEX IF NOT EXISTS idx_retracto_estado
+-- Índice para el panel administrativo de retractos filtrado por estado y fecha
+CREATE INDEX idx_retracto_estado
   ON retracto (estado_retracto, fecha_solicitud DESC);
+
+-- Índice para consultar festivos de Colombia por año al calcular días hábiles
+CREATE INDEX idx_festivo_colombia_anio
+  ON festivo_colombia (anio);

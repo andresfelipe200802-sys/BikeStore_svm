@@ -40,7 +40,12 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (err?.code === '40P01' || err?.code === '40001') {
+  if (
+    err?.code === '40P01' ||
+    err?.code === '40001' ||
+    err?.code === 'ER_LOCK_DEADLOCK' ||
+    err?.code === 'ER_LOCK_WAIT_TIMEOUT'
+  ) {
     return res.status(503).json({
       ok: false,
       codigo: 'CONFLICTO_CONCURRENCIA',
@@ -48,8 +53,8 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (err?.code === '23505') {
-    const constraint = err.constraint || '';
+  if (err?.code === '23505' || err?.code === 'ER_DUP_ENTRY') {
+    const constraint = String(err.constraint || err.sqlMessage || err.message || '').toLowerCase();
     if (constraint.includes('correo')) {
       return res.status(409).json({
         ok: false,
@@ -85,7 +90,11 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (err?.code === '23503') {
+  if (
+    err?.code === '23503' ||
+    err?.code === 'ER_ROW_IS_REFERENCED_2' ||
+    err?.code === 'ER_NO_REFERENCED_ROW_2'
+  ) {
     return res.status(409).json({
       ok: false,
       codigo: 'CATEGORIA_CON_PRODUCTOS',
@@ -93,7 +102,7 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (err?.code === '23514') {
+  if (err?.code === '23514' || err?.code === 'ER_CHECK_CONSTRAINT_VIOLATED') {
     return res.status(400).json({
       ok: false,
       codigo: 'VALIDACION_INVALIDA',

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import app from '../../src/app.js';
-import { closePool, query } from '../../src/config/db.js';
+import { closePool, query, resetTestTables } from '../../src/config/db.js';
 import { purgarRegistrosExpiradosLote, resetPurgeThrottle } from '../../src/jobs/expiracionReservas.job.js';
 import { resetRateLimiters } from '../../src/middlewares/rateLimit.middleware.js';
 import { runMigrations } from '../../src/scripts/migrate.js';
@@ -28,7 +28,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
   });
 
   beforeEach(async () => {
-    await query('TRUNCATE TABLE usuario, categoria, token_recuperacion, carrito, pedido, pago, retracto RESTART IDENTITY CASCADE');
+    await resetTestTables();
     resetRateLimiters();
     resetPurgeThrottle();
     clearTestOutbox();
@@ -81,13 +81,13 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     const dbRes = await query(
       `SELECT rotacion_uid, familia_id, fecha_revocacion, (fecha_expiracion > fecha_creacion) AS valida
        FROM sesion_refresh
-       WHERE token_hash = $1`,
+       WHERE token_hash = ?`,
       [sha256Hex(cookie.value)]
     );
     assert.equal(dbRes.rows.length, 1);
     assert.equal(dbRes.rows[0].rotacion_uid, res.body.datos.rotacion_uid);
     assert.equal(dbRes.rows[0].fecha_revocacion, null);
-    assert.equal(dbRes.rows[0].valida, true);
+    assert.equal(Boolean(dbRes.rows[0].valida), true);
   });
 
   it('exige CSRF Origin + X-Requested-With en /refresh y /logout con cookie, permitiendo Bearer puro sin cookie', async () => {
@@ -269,7 +269,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(t2UseAfter.body.codigo, 'SESION_REVOCADA');
 
     const dbFam1 = await query(
-      `SELECT motivo_revocacion, reemplazo_cifrado FROM sesion_refresh WHERE token_hash IN ($1, $2) ORDER BY id_sesion ASC`,
+      `SELECT motivo_revocacion, reemplazo_cifrado FROM sesion_refresh WHERE token_hash IN (?, ?) ORDER BY id_sesion ASC`,
       [sha256Hex(t1), sha256Hex(t2)]
     );
     assert.equal(dbFam1.rows[0].reemplazo_cifrado, null);
@@ -305,7 +305,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(replayStaleT1.status, 401);
     assert.equal(replayStaleT1.body.codigo, 'SESION_REVOCADA');
 
-    const checkT3 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(bT3)]);
+    const checkT3 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(bT3)]);
     assert.equal(checkT3.rows[0].motivo_revocacion, 'REUSO_DETECTADO');
 
     // Escenario C: ventana de 30s vencida -> replay con mismo K1 revoca T2
@@ -322,9 +322,9 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
 
     await query(
       `UPDATE sesion_refresh
-       SET fecha_revocacion = CURRENT_TIMESTAMP - INTERVAL '2 minutes',
-           reemplazo_expira_en = CURRENT_TIMESTAMP - INTERVAL '1 minute'
-       WHERE token_hash = $1`,
+       SET fecha_revocacion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 2 MINUTE),
+           reemplazo_expira_en = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 MINUTE)
+       WHERE token_hash = ?`,
       [sha256Hex(cT1)]
     );
 
@@ -337,7 +337,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(lateReplay.status, 401);
     assert.equal(lateReplay.body.codigo, 'SESION_REVOCADA');
 
-    const checkCT2 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(cT2)]);
+    const checkCT2 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(cT2)]);
     assert.equal(checkCT2.rows[0].motivo_revocacion, 'REUSO_DETECTADO');
   });
 
@@ -347,9 +347,9 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
 
     await query(
       `UPDATE sesion_refresh
-       SET fecha_creacion = CURRENT_TIMESTAMP - INTERVAL '8 days',
-           fecha_expiracion = CURRENT_TIMESTAMP - INTERVAL '1 hour'
-       WHERE token_hash = $1`,
+       SET fecha_creacion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 8 DAY),
+           fecha_expiracion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 HOUR)
+       WHERE token_hash = ?`,
       [sha256Hex(rt1)]
     );
 
@@ -367,7 +367,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     const rt2 = extractRefreshCookie(l2).value;
     const userId2 = l2.body.datos.usuario.id_usuario;
 
-    await query(`UPDATE usuario SET estado_usuario = 'INACTIVO' WHERE id_usuario = $1`, [userId2]);
+    await query(`UPDATE usuario SET estado_usuario = 'INACTIVO' WHERE id_usuario = ?`, [userId2]);
 
     const inactiveRes = await request(app)
       .post('/api/auth/refresh')
@@ -379,7 +379,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(inactiveRes.body.codigo, 'USUARIO_INACTIVO');
     assert.equal(extractRefreshCookie(inactiveRes).value, '');
 
-    const dbInact = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(rt2)]);
+    const dbInact = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(rt2)]);
     assert.equal(dbInact.rows[0].motivo_revocacion, 'ADMIN_INACTIVACION');
   });
 
@@ -414,14 +414,15 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(chgPwd.status, 200);
 
     const afterChg = await query(
-      `SELECT COUNT(*)::INT AS activas, COUNT(*) FILTER (WHERE reemplazo_cifrado IS NOT NULL)::INT AS con_replay
-       FROM sesion_refresh WHERE id_usuario = $1 AND fecha_revocacion IS NULL`,
+      `SELECT CAST(COUNT(*) AS SIGNED) AS activas,
+              CAST(COALESCE(SUM(CASE WHEN reemplazo_cifrado IS NOT NULL THEN 1 ELSE 0 END), 0) AS SIGNED) AS con_replay
+       FROM sesion_refresh WHERE id_usuario = ? AND fecha_revocacion IS NULL`,
       [userId]
     );
     assert.equal(afterChg.rows[0].activas, 0);
 
     const replayCleared1 = await query(
-      `SELECT COUNT(*)::INT AS cnt FROM sesion_refresh WHERE id_usuario = $1 AND reemplazo_cifrado IS NOT NULL`,
+      `SELECT CAST(COUNT(*) AS SIGNED) AS cnt FROM sesion_refresh WHERE id_usuario = ? AND reemplazo_cifrado IS NOT NULL`,
       [userId]
     );
     assert.equal(replayCleared1.rows[0].cnt, 0);
@@ -436,7 +437,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     const rst = await request(app).post('/api/auth/restablecer').send({ token: resetTok, nueva_contrasena: 'Password2028' });
     assert.equal(rst.status, 200);
 
-    const checkRt2 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(rt2)]);
+    const checkRt2 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(rt2)]);
     assert.equal(checkRt2.rows[0].motivo_revocacion, 'RESET_PASSWORD');
 
     // 3. Nuevo login + admin cambia rol -> revoca sesion_refresh
@@ -448,7 +449,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
       .send({ rol: 'ADMIN' });
     assert.equal(roleChg.status, 200);
 
-    const checkRt3 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(rt3)]);
+    const checkRt3 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(rt3)]);
     assert.equal(checkRt3.rows[0].motivo_revocacion, 'LOGOUT_GLOBAL');
 
     // 4. Nuevo login + admin inactiva usuario -> revoca sesion_refresh
@@ -460,7 +461,7 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
       .send({ estado_usuario: 'INACTIVO' });
     assert.equal(inactChg.status, 200);
 
-    const checkRt4 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(rt4)]);
+    const checkRt4 = await query(`SELECT motivo_revocacion FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(rt4)]);
     assert.equal(checkRt4.rows[0].motivo_revocacion, 'ADMIN_INACTIVACION');
   });
 
@@ -482,33 +483,33 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     // Ajustar reemplazo vencido en rt1 (no purgado aún porque fecha_expiracion sigue futura)
     await query(
       `UPDATE sesion_refresh
-       SET fecha_revocacion = CURRENT_TIMESTAMP - INTERVAL '2 minutes',
-           reemplazo_expira_en = CURRENT_TIMESTAMP - INTERVAL '1 minute'
-       WHERE token_hash = $1`,
+       SET fecha_revocacion = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 2 MINUTE),
+           reemplazo_expira_en = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 MINUTE)
+       WHERE token_hash = ?`,
       [sha256Hex(rt1)]
     );
 
     // Insertar sesión expirada hace >24h (normal), REUSO_DETECTADO hace 10d (conservar) y REUSO_DETECTADO hace 31d (purgar)
     await query(
       `INSERT INTO sesion_refresh (id_usuario, token_hash, familia_id, fecha_creacion, fecha_expiracion)
-       VALUES ($1, $2, $3, CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '25 hours')`,
+       VALUES (?, ?, ?, DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 10 DAY), DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 25 HOUR))`,
       [userId, sha256Hex('exp-25h'), crypto.randomUUID()]
     );
     await query(
       `INSERT INTO sesion_refresh (id_usuario, token_hash, familia_id, fecha_creacion, fecha_expiracion, fecha_revocacion, motivo_revocacion)
        VALUES
-         ($1, $2, $3, CURRENT_TIMESTAMP - INTERVAL '15 days', CURRENT_TIMESTAMP - INTERVAL '8 days', CURRENT_TIMESTAMP - INTERVAL '10 days', 'REUSO_DETECTADO'),
-         ($1, $4, $5, CURRENT_TIMESTAMP - INTERVAL '40 days', CURRENT_TIMESTAMP - INTERVAL '33 days', CURRENT_TIMESTAMP - INTERVAL '31 days', 'REUSO_DETECTADO')`,
-      [userId, sha256Hex('reuso-10d'), crypto.randomUUID(), sha256Hex('reuso-31d'), crypto.randomUUID()]
+         (?, ?, ?, DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 15 DAY), DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 8 DAY), DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 10 DAY), 'REUSO_DETECTADO'),
+         (?, ?, ?, DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 40 DAY), DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 33 DAY), DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 31 DAY), 'REUSO_DETECTADO')`,
+      [userId, sha256Hex('reuso-10d'), crypto.randomUUID(), userId, sha256Hex('reuso-31d'), crypto.randomUUID()]
     );
 
     // Insertar fusiones: una de 10d (conservar) y una de 31d (purgar)
     await query(
       `INSERT INTO carrito_fusion_idempotencia (id_usuario, id_carrito, clave_idempotencia, payload_hash, resultado_json, fecha_creacion)
        VALUES
-         ($1, NULL, $2, $3, '{"ok":true}'::jsonb, CURRENT_TIMESTAMP - INTERVAL '10 days'),
-         ($1, NULL, $4, $5, '{"ok":true}'::jsonb, CURRENT_TIMESTAMP - INTERVAL '31 days')`,
-      [userId, crypto.randomUUID(), sha256Hex('f10'), crypto.randomUUID(), sha256Hex('f31')]
+         (?, NULL, ?, ?, '{"ok":true}', DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 10 DAY)),
+         (?, NULL, ?, ?, '{"ok":true}', DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 31 DAY))`,
+      [userId, crypto.randomUUID(), sha256Hex('f10'), userId, crypto.randomUUID(), sha256Hex('f31')]
     );
 
     const resumen = await purgarRegistrosExpiradosLote();
@@ -516,17 +517,17 @@ describe('Integración Sesiones Refresh A1, Rotación, Replay AEAD, CSRF y Purga
     assert.equal(resumen.sesionesPurgadas, 2);
     assert.equal(resumen.fusionesPurgadas, 1);
 
-    const remainingSessions = await query(`SELECT token_hash FROM sesion_refresh WHERE id_usuario = $1`, [userId]);
+    const remainingSessions = await query(`SELECT token_hash FROM sesion_refresh WHERE id_usuario = ?`, [userId]);
     const hashes = new Set(remainingSessions.rows.map((r) => r.token_hash));
     assert.equal(hashes.has(sha256Hex('reuso-10d')), true);
     assert.equal(hashes.has(sha256Hex('reuso-31d')), false);
     assert.equal(hashes.has(sha256Hex('exp-25h')), false);
 
-    const rt1After = await query(`SELECT reemplazo_cifrado, reemplazo_expira_en FROM sesion_refresh WHERE token_hash = $1`, [sha256Hex(rt1)]);
+    const rt1After = await query(`SELECT reemplazo_cifrado, reemplazo_expira_en FROM sesion_refresh WHERE token_hash = ?`, [sha256Hex(rt1)]);
     assert.equal(rt1After.rows[0].reemplazo_cifrado, null);
     assert.equal(rt1After.rows[0].reemplazo_expira_en, null);
 
-    const remainingFus = await query(`SELECT COUNT(*)::INT AS cnt FROM carrito_fusion_idempotencia WHERE id_usuario = $1`, [userId]);
+    const remainingFus = await query(`SELECT CAST(COUNT(*) AS SIGNED) AS cnt FROM carrito_fusion_idempotencia WHERE id_usuario = ?`, [userId]);
     assert.equal(remainingFus.rows[0].cnt, 1);
   });
 });

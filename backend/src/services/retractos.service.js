@@ -14,7 +14,7 @@ export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_ree
     const pedRes = await client.query(
       `SELECT id_pedido, id_usuario, total, estado_pedido, fecha_entrega
        FROM pedido
-       WHERE id_pedido = $1 AND id_usuario = $2
+       WHERE id_pedido = ? AND id_usuario = ?
        FOR UPDATE`,
       [idPedido, idUsuario]
     );
@@ -45,7 +45,7 @@ export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_ree
     const detRes = await client.query(
       `SELECT id_detalle_pedido, id_producto, cantidad, precio_unitario
        FROM detalle_pedido
-       WHERE id_pedido = $1
+       WHERE id_pedido = ?
        ORDER BY id_producto ASC
        FOR UPDATE`,
       [idPedido]
@@ -54,15 +54,15 @@ export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_ree
 
     // Unidades ya comprometidas en retractos activos/completados o rechazadas tras inspección física por daño
     const usedRes = await client.query(
-      `SELECT dr.id_detalle_pedido, COALESCE(SUM(dr.cantidad_devuelta), 0)::INTEGER AS comprometidas
+      `SELECT dr.id_detalle_pedido, CAST(COALESCE(SUM(dr.cantidad_devuelta), 0) AS SIGNED) AS comprometidas
        FROM detalle_retracto dr
        JOIN retracto r ON r.id_retracto = dr.id_retracto
-       WHERE r.id_pedido = $1
+       WHERE r.id_pedido = ?
          AND (r.estado_retracto <> 'RECHAZADO' OR r.fecha_recepcion_fisica IS NOT NULL)
        GROUP BY dr.id_detalle_pedido`,
       [idPedido]
     );
-    const usedMap = new Map(usedRes.rows.map((u) => [u.id_detalle_pedido, u.comprometidas]));
+    const usedMap = new Map(usedRes.rows.map((u) => [u.id_detalle_pedido, Number(u.comprometidas)]));
 
     const seenDetalleIds = new Set();
     let montoInicialCents = 0;
@@ -108,21 +108,34 @@ export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_ree
       `INSERT INTO retracto (
          id_pedido, id_usuario, tipo_retracto, motivo, datos_reembolso,
          estado_retracto, estado_reembolso, monto_reembolso, fecha_limite_reembolso
-       ) VALUES ($1, $2, $3, $4, $5, 'SOLICITADO', 'PENDIENTE_REEMBOLSO', $6, CURRENT_TIMESTAMP + INTERVAL '15 days')
-       RETURNING id_retracto, id_pedido, tipo_retracto, estado_retracto, estado_reembolso, monto_reembolso, fecha_solicitud, fecha_limite_reembolso`,
+       ) VALUES (?, ?, ?, ?, ?, 'SOLICITADO', 'PENDIENTE_REEMBOLSO', ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 DAY))`,
       [idPedido, idUsuario, tipoRetracto, motivo.trim(), datos_reembolso.trim(), fromCents(montoInicialCents)]
     );
-    const retracto = retIns.rows[0];
+
+    const retSel = await client.query(
+      `SELECT id_retracto, id_pedido, tipo_retracto, estado_retracto, estado_reembolso,
+              monto_reembolso, fecha_solicitud, fecha_limite_reembolso
+       FROM retracto
+       WHERE id_retracto = ?`,
+      [retIns.insertId]
+    );
+    const retracto = retSel.rows[0];
 
     const detalles = [];
     for (const line of preparedLines) {
       const drIns = await client.query(
         `INSERT INTO detalle_retracto (id_retracto, id_detalle_pedido, cantidad_devuelta, subtotal_reembolso)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id_detalle_retracto, id_detalle_pedido, cantidad_devuelta, cantidad_buen_estado, cantidad_danada, subtotal_reembolso, estado_inspeccion`,
+         VALUES (?, ?, ?, ?)`,
         [retracto.id_retracto, line.id_detalle_pedido, line.cantidad_devuelta, line.subtotal_reembolso]
       );
-      detalles.push(drIns.rows[0]);
+      const drSel = await client.query(
+        `SELECT id_detalle_retracto, id_detalle_pedido, cantidad_devuelta, cantidad_buen_estado,
+                cantidad_danada, subtotal_reembolso, estado_inspeccion
+         FROM detalle_retracto
+         WHERE id_detalle_retracto = ?`,
+        [drIns.insertId]
+      );
+      detalles.push(drSel.rows[0]);
     }
 
     return { ...retracto, detalles };
@@ -130,17 +143,20 @@ export async function solicitarRetracto(idUsuario, idPedido, { motivo, datos_ree
 }
 
 export async function listarRetractosCliente(idUsuario, { page, limit }) {
-  const countRes = await query(`SELECT COUNT(*)::INTEGER AS total FROM retracto WHERE id_usuario = $1`, [idUsuario]);
-  const total = countRes.rows[0].total;
+  const countRes = await query(
+    `SELECT CAST(COUNT(*) AS SIGNED) AS total FROM retracto WHERE id_usuario = ?`,
+    [idUsuario]
+  );
+  const total = Number(countRes.rows[0].total);
   const offset = (page - 1) * limit;
 
   const { rows } = await query(
     `SELECT id_retracto, id_pedido, tipo_retracto, estado_retracto, estado_reembolso,
             monto_reembolso, fecha_solicitud, fecha_limite_reembolso, fecha_recepcion_fisica, fecha_reembolso
      FROM retracto
-     WHERE id_usuario = $1
+     WHERE id_usuario = ?
      ORDER BY fecha_solicitud DESC, id_retracto DESC
-     LIMIT $2 OFFSET $3`,
+     LIMIT ? OFFSET ?`,
     [idUsuario, limit, offset]
   );
 
@@ -168,7 +184,7 @@ export async function obtenerRetractoCliente(idUsuario, idRetracto) {
        fecha_reembolso,
        observacion_admin
      FROM retracto
-     WHERE id_retracto = $1 AND id_usuario = $2`,
+     WHERE id_retracto = ? AND id_usuario = ?`,
     [idRetracto, idUsuario]
   );
   if (rows.length === 0) {
@@ -180,7 +196,7 @@ export async function obtenerRetractoCliente(idUsuario, idRetracto) {
      FROM detalle_retracto dr
      JOIN detalle_pedido dp ON dp.id_detalle_pedido = dr.id_detalle_pedido
      JOIN producto p ON p.id_producto = dp.id_producto
-     WHERE dr.id_retracto = $1
+     WHERE dr.id_retracto = ?
      ORDER BY dr.id_detalle_retracto ASC`,
     [idRetracto]
   );

@@ -13,6 +13,7 @@
     "dev": "node --watch src/server.js",
     "db:migrate": "node src/scripts/migrate.js",
     "db:seed": "node src/scripts/seedAdmin.js",
+    "db:seed:catalogo": "node src/scripts/seedCatalogo.js",
     "check:festivos": "node src/scripts/checkFestivos.js",
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
@@ -24,8 +25,8 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.26.6",
     "nodemailer": "^6.10.0",
-    "pg": "^8.13.3",
     "zod": "^3.24.2"
   },
   "devDependencies": {

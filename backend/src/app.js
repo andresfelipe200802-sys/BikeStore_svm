@@ -30,7 +30,7 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', async (_req, res, next) => {
   try {
-    const dbRes = await query(`SELECT NOW() AT TIME ZONE 'UTC' AS tiempo_utc`);
+    const dbRes = await query(`SELECT UTC_TIMESTAMP(6) AS tiempo_utc`);
     return res.status(200).json({
       ok: true,
       datos: {

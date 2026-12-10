@@ -155,7 +155,13 @@ export function Navbar({ onNotificar }) {
         <div ref={innerRef} className="header-inner">
           <Link className="site-logo" to="/">
             <span className="site-logo-emblema">
-              <Icono tipo="bicicleta" size={28} />
+              <img
+                src="/favicon.svg"
+                alt=""
+                width={32}
+                height={32}
+                className="site-logo-img"
+              />
             </span>
             <span className="site-logo-texto">
               <span className="acento">BIKE</span>STORE

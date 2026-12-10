@@ -469,8 +469,10 @@ describe('Flujos críticos UI (ProtectedRoute, fusión persistente, Idempotency-
       { initialEntries: ['/checkout'] }
     );
 
-    const dirInput = await screen.findByLabelText(/Dirección completa de entrega/i);
-    fireEvent.change(dirInput, { target: { value: 'Carrera 43A # 1-50, Medellín' } });
+    const numPrincipal = await screen.findByLabelText(/Número principal de vía/i);
+    fireEvent.change(numPrincipal, { target: { value: '43A' } });
+    fireEvent.change(screen.getByLabelText(/Número de cruce/i), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Número de placa/i), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido y reservar inventario' }));
 
     await waitFor(() =>
